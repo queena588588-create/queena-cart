@@ -9445,7 +9445,30 @@ function customerCard(o,keys){const card=el('section',null,'qmOrderCard');
 function field(parent,text,key,value,type){const l=el('label',text),i=el(type==='textarea'?'textarea':'input');i.name=key;i.value=value==null?'':value;if(type&&type!=='textarea')i.type=type;l.appendChild(i);parent.appendChild(l);return i;}
 function select(parent,text,key,value,options){const l=el('label',text),s=el('select');s.name=key;const a=options.slice();if(value&&a.indexOf(value)<0)a.unshift(value);a.forEach(x=>{const option=el('option',x);option.value=x;s.appendChild(option)});s.value=value||a[0];l.appendChild(s);parent.appendChild(l);return s;}
 function adminLogin(){show('訂單管理');body.replaceChildren();const f=el('form',null,'qmCard qmPassword');f.appendChild(el('h3','管理者登入'));const input=field(f,'管理密碼','password','','password');input.required=true;input.autocomplete='current-password';const b=el('button','登入','qmBtn primary');b.type='submit';f.appendChild(b);const s=state(f);f.addEventListener('submit',async e=>{e.preventDefault();if(b.disabled)return;b.disabled=true;s.textContent='正在登入…';try{const d=await api('adminLogin',{password:input.value});input.value='';adminSession=d.session;await adminList();}catch(err){s.textContent=err.message;}finally{b.disabled=false;}});body.appendChild(f);body.appendChild(el('p','管理者專用 · 請輸入你設定的管理密碼。登入有效期約 30 分鐘。','qmHint'));}
-async function adminList(){if(!adminSession){adminLogin();return;}show('訂單管理');body.replaceChildren();const f=el('form',null,'qmActions'),input=el('input');input.type='search';input.placeholder='搜尋訂單編號、姓名或手機';input.value=adminQuery;input.setAttribute('aria-label','搜尋訂單');const search=el('button','搜尋','qmBtn');search.type='submit';f.append(input,search);f.addEventListener('submit',e=>{e.preventDefault();adminQuery=input.value;adminList();});body.appendChild(f);body.appendChild(btn('登出',async()=>{try{await api('adminLogout',{session:adminSession});}catch(e){}adminSession='';adminLogin();}));const s=state(body);s.textContent='正在載入訂單…';try{const d=await api('adminList',{session:adminSession,query:adminQuery});s.textContent='共 '+d.matched+' 筆符合，顯示最近 '+d.orders.length+' 筆。';d.orders.forEach(o=>{const card=el('section',null,'qmCard');card.append(el('h3',o.orderId),el('p',date(o.createdAt)+'\n'+o.buyerName+'｜'+o.buyerPhone+'\n'+money(o.total)+'｜'+o.paymentStatus+'｜'+o.shippingStatus,'qmPre'));card.appendChild(btn('編輯訂單',()=>adminEdit(o),true));body.appendChild(card);});}catch(e){s.textContent=e.message;if(/登入/.test(e.message))adminSession='';}}
+async function qcAdminRequest(op,payload){
+ const res=await fetch('/api/monthly-calendar/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({op,session:adminSession},payload||{}))});
+ let d;try{d=await res.json();}catch(_){throw Error('月曆服務暫時無法使用');}
+ if(!res.ok||!d||d.success!==true){if(res.status===401)adminSession='';throw Error(d&&d.message||'月曆操作失敗');}return d;
+}
+async function qcAdminCalendar(){
+ if(!adminSession){adminLogin();return;}
+ show('開團月曆管理');body.replaceChildren();const panel=el('section',null,'qmCard'),status=state(panel);status.textContent='載入月曆中…';body.appendChild(panel);
+ const back=btn('← 返回訂單管理',adminList);panel.prepend(back);
+ try{
+  const d=await qcAdminRequest('read');if(modal.hidden||title.textContent!=='開團月曆管理')return;
+  const record=d.calendar||{},f=el('form');status.textContent='';
+  const month=field(f,'開團月份','month',record.month||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'}).format(new Date()),'month');month.required=true;month.min='2000-01';month.max='2099-12';
+  const label=el('label','上傳／更換月曆圖片');const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';label.appendChild(file);f.appendChild(label);f.appendChild(el('p','支援 JPG、PNG、WebP，單張上限 4 MB。儲存後才會更新官網。','qmHint'));
+  const preview=el('img',null,'qcAdminPreview');preview.alt='月曆預覽';preview.hidden=!record.image;if(record.image)preview.src=record.image;f.appendChild(preview);
+  const toggleLabel=el('label','官網顯示月曆'),toggle=el('input');toggle.type='checkbox';toggle.checked=!!record.visible;toggle.style.cssText='display:inline-block;width:20px;min-height:20px;vertical-align:middle;margin:0 10px 0 0';toggleLabel.prepend(toggle);f.appendChild(toggleLabel);
+  let changed,reading=false,selection=0;const save=el('button','儲存發布','qmBtn primary');save.type='submit';f.appendChild(save);const msg=state(f);
+  file.addEventListener('change',()=>{const id=++selection;const img=file.files&&file.files[0];changed=undefined;reading=false;save.disabled=false;preview.hidden=!record.image;if(record.image)preview.src=record.image;if(!img)return;if(!['image/png','image/jpeg','image/webp'].includes(img.type)||img.size>4*1024*1024){msg.textContent='請選擇 4 MB 以內的 JPG、PNG 或 WebP 圖片';file.value='';return;}reading=true;save.disabled=true;msg.textContent='正在讀取圖片…';const reader=new FileReader();reader.onload=()=>{if(id!==selection)return;changed=String(reader.result);reading=false;save.disabled=false;preview.src=changed;preview.hidden=false;msg.textContent='預覽完成，請按儲存發布。';};reader.onerror=()=>{if(id!==selection)return;reading=false;save.disabled=false;file.value='';msg.textContent='讀取圖片失敗，請重新選擇。';};reader.readAsDataURL(img);});
+  f.addEventListener('submit',async e=>{e.preventDefault();if(busy||reading||!f.reportValidity())return;if(toggle.checked&&!changed&&!record.image){msg.textContent='請先選擇月曆圖片。';return;}busy=true;save.disabled=true;file.disabled=true;back.disabled=true;msg.textContent='儲存中…';try{const payload={month:month.value,visible:toggle.checked};if(changed!==undefined)payload.image=changed;const result=await qcAdminRequest('save',payload);if(changed!==undefined)record.image=changed;changed=undefined;file.value='';window.qcApplyCalendar(result.calendar);msg.textContent='已儲存。跨裝置顯示可能需要約一分鐘同步。';}catch(err){msg.textContent=err.message;if(!adminSession)msg.appendChild(btn('重新登入',adminLogin));}finally{busy=false;save.disabled=false;file.disabled=false;back.disabled=false;}});
+  panel.appendChild(f);
+ }catch(err){status.textContent=err.message;if(!adminSession)panel.appendChild(btn('重新登入',adminLogin));}
+}
+
+async function adminList(){if(!adminSession){adminLogin();return;}show('訂單管理');body.replaceChildren();const f=el('form',null,'qmActions'),input=el('input');input.type='search';input.placeholder='搜尋訂單編號、姓名或手機';input.value=adminQuery;input.setAttribute('aria-label','搜尋訂單');const search=el('button','搜尋','qmBtn');search.type='submit';f.append(input,search);f.addEventListener('submit',e=>{e.preventDefault();adminQuery=input.value;adminList();});body.appendChild(f);body.appendChild(btn('月曆管理',qcAdminCalendar,true));body.appendChild(btn('登出',async()=>{try{await api('adminLogout',{session:adminSession});}catch(e){}adminSession='';adminLogin();}));const s=state(body);s.textContent='正在載入訂單…';try{const d=await api('adminList',{session:adminSession,query:adminQuery});s.textContent='共 '+d.matched+' 筆符合，顯示最近 '+d.orders.length+' 筆。';d.orders.forEach(o=>{const card=el('section',null,'qmCard');card.append(el('h3',o.orderId),el('p',date(o.createdAt)+'\n'+o.buyerName+'｜'+o.buyerPhone+'\n'+money(o.total)+'｜'+o.paymentStatus+'｜'+o.shippingStatus,'qmPre'));card.appendChild(btn('編輯訂單',()=>adminEdit(o),true));body.appendChild(card);});}catch(e){s.textContent=e.message;if(/登入/.test(e.message))adminSession='';}}
 function adminEdit(o){currentEdit=o;show('編輯訂單');body.replaceChildren();const top=el('div',null,'qmActions');top.appendChild(btn('← 返回訂單列表',adminList));body.appendChild(top);const f=el('form'),base=el('section',null,'qmCard');base.append(el('h3',o.orderId),el('p','建立時間：'+date(o.createdAt),'qmHint'));base.appendChild(el('h3','訂購人與配送資訊','qmSectionTitle'));if(o.shipments&&o.shipments.length){o.shipments.forEach(function(g){addMoney(base,g.method+'運費',g.fee);});const freightDiscount=queenaShippingDiscount_(o.shipments);if(freightDiscount)addMoney(base,'優惠折抵超商運費',-freightDiscount);addMoney(base,'訂單總額（含運）',o.total,'qmTotal');}const grid=el('div',null,'qmGrid');base.appendChild(grid);
  ['buyerName','buyerPhone','receiver','phone'].forEach((k,i)=>{const input=field(grid,['訂購人姓名','訂購人手機','收件人姓名','收件人手機'][i],k,o[k],i%2?'tel':'text');input.required=true;if(i%2)input.pattern='09[0-9]{8}';});
  const shipping=select(grid,'配送方式','shipping',o.shipping,['宅配','7-11','全家','分開配送－7-11','分開配送－全家']),payment=select(grid,'付款方式','paymentMethod',o.paymentMethod,['銀行轉帳','LINE Pay','貨到付款']);field(grid,'宅配地址','address',o.address);field(grid,'超商縣市／區','storeArea',o.storeArea);field(grid,'超商門市名稱','storeName',o.storeName);field(grid,'物流單號','tracking',o.tracking);f.appendChild(base);
@@ -9751,5 +9774,35 @@ if(returning||sessionStorage.getItem(ACTIVE)==='1'){
 })();
 
 </script>
+<!-- QUEENA monthly calendar: independently scoped UI -->
+<style>
+.qcCalendarEntry[hidden]{display:none!important}.qcCalendarEntry{margin:16px auto 20px;width:calc(100% - 32px);max-width:740px;padding:0;border:1px solid #eddbd1;border-radius:18px;background:#fff9f4;display:flex;align-items:center;gap:14px;text-align:left;color:#74493e;cursor:pointer;overflow:hidden;box-shadow:0 5px 18px #79584a0b;font-family:inherit}.qcCalendarEntry .qcThumb{width:92px;height:104px;object-fit:cover;object-position:top;display:block;background:#f8eada}.qcCalendarEntry .qcEntryText{flex:1;padding:12px 8px 12px 0;display:block}.qcCalendarEntry small{display:block;font-size:12px;color:#a47b6b;margin-bottom:5px}.qcCalendarEntry strong{display:block;font-size:19px;line-height:1.4}.qcCalendarEntry .qcArrow{padding-right:16px;font-size:24px;color:#b5786a}.qcCalendarEntry:focus-visible{outline:3px solid #d49380;outline-offset:3px}
+#qcCalendarDialog{border:0;border-radius:18px;padding:15px;max-width:min(92vw,780px);max-height:92dvh;overflow:auto;background:#fffaf6;color:#74493e;box-sizing:border-box}#qcCalendarDialog::backdrop{background:#281d1caa}#qcCalendarDialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}#qcCalendarDialog strong{font-size:17px}#qcCalendarDialog button{font:inherit;border:1px solid #e5cdc4;border-radius:10px;background:#fff;padding:9px 14px;color:#74493e;cursor:pointer}#qcCalendarDialog img{width:100%;height:auto;display:block;object-fit:contain;border-radius:10px}#qcCalendarDialog a{display:block;margin:12px 0 0;text-align:center;color:#a35261;text-decoration:underline}.qcAdminPreview{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:12px auto;border-radius:12px}.qcAdminPreview[hidden]{display:none!important}
+@media(max-width:540px){.qcCalendarEntry{gap:11px;margin:14px auto}.qcCalendarEntry .qcThumb{width:78px;height:89px}.qcCalendarEntry strong{font-size:17px}.qcCalendarEntry .qcArrow{padding-right:12px}}
+</style>
+<dialog id="qcCalendarDialog" aria-labelledby="qcCalendarTitle">
+<header><strong id="qcCalendarTitle">本月開團月曆</strong><button type="button" id="qcCalendarClose" aria-label="關閉月曆">關閉 ×</button></header>
+<img id="qcCalendarFull" alt="本月開團月曆">
+<a id="qcCalendarOpenImage" target="_blank" rel="noopener">開啟原圖</a>
+</dialog>
+<script>
+(function(){
+'use strict';
+const endpoint='/api/monthly-calendar',dialog=document.getElementById('qcCalendarDialog');
+let last=null;
+document.getElementById('qcCalendarClose').addEventListener('click',()=>dialog.close());
+dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+const entries=[];
+const monthText=month=>{const [y,m]=month.split('-');return y+' 年 '+Number(m)+' 月';};
+function showCalendar(){if(!last||!last.visible)return;const url=endpoint+'/image?v='+encodeURIComponent(last.revision||'');document.getElementById('qcCalendarTitle').textContent=monthText(last.month)+'開團月曆';document.getElementById('qcCalendarFull').src=url;document.getElementById('qcCalendarOpenImage').href=url;dialog.showModal();}
+function createEntry(anchor){if(!anchor)return;const b=document.createElement('button');b.type='button';b.className='qcCalendarEntry';b.hidden=true;b.innerHTML='<img class="qcThumb" alt="" loading="lazy"><span class="qcEntryText"><small></small><strong>本月開團月曆</strong><small style="margin-top:5px;margin-bottom:0">點擊查看完整月曆</small></span><span class="qcArrow" aria-hidden="true">›</span>';b.addEventListener('click',showCalendar);anchor.before(b);entries.push(b);}
+createEntry(document.querySelector('#queenaHomeEntry .qeCategoryArea'));
+function update(data){last=data||null;const visible=!!(data&&data.visible&&/^20\d\d-(0[1-9]|1[0-2])$/.test(data.month));entries.forEach(b=>{b.hidden=!visible;if(visible){b.querySelector('small').textContent=monthText(data.month);const img=b.querySelector('img');img.src=endpoint+'/image?v='+encodeURIComponent(data.revision||'');}});}
+window.qcRefreshCalendar=function(){return fetch(endpoint,{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(update).catch(()=>update(null));};
+window.qcApplyCalendar=update;
+window.qcRefreshCalendar();
+})();
+</script>
+
 </body>
 </html>
