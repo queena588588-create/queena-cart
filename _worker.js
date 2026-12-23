@@ -1,3 +1,4 @@
+
 const GAS_URL =
   'https://script.google.com/macros/s/AKfycbz3cGUC6hsUJfhKJJ-kCznEaYtwiBKcTPpBO-EK40ZB7q0cp4sHjhUye-zN4p1bcQ8s/exec';
 
@@ -819,7 +820,6 @@ async function proxyPost(request) {
             ? value
             : JSON.stringify(value)
         );
-
       }
     );
   }
@@ -846,12 +846,14 @@ async function proxyPost(request) {
     res.status >= 300 &&
     res.status < 400
   ) {
+
     const location =
       res.headers.get(
         'location'
       );
 
     if (location) {
+
       res =
         await fetch(
           location,
@@ -876,6 +878,7 @@ async function proxyPost(request) {
     !res.ok ||
     !looksLikeJson(text)
   ) {
+
     return jsonResponse(
       {
         success: false,
@@ -889,6 +892,7 @@ async function proxyPost(request) {
   try {
     JSON.parse(text);
   } catch (_) {
+
     return jsonResponse(
       {
         success: false,
@@ -912,6 +916,327 @@ async function proxyPost(request) {
     }
   );
 }
+
+// ===== QUEENA monthly calendar (isolated storage and routes) =====
+const QC_KEY = 'monthly-calendar-v1';
+const QC_MAX_IMAGE = 4 * 1024 * 1024;
+
+function qcError(message, status) {
+  return jsonResponse(
+    {success:false,message},
+    status
+  );
+}
+
+function qcSafeImage(value) {
+  if (
+    typeof value !== 'string' ||
+    value.length > Math.ceil(QC_MAX_IMAGE/3)*4 + 64
+  ) return null;
+
+  const m =
+    /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+
+  if (!m || m[2].length % 4) return null;
+
+  try {
+    const raw = atob(m[2]);
+
+    if (
+      raw.length > QC_MAX_IMAGE ||
+      raw.length < 12
+    ) return null;
+
+    const bytes =
+      Uint8Array.from(raw,c=>c.charCodeAt(0));
+
+    const png =
+      bytes[0]===137 &&
+      raw.slice(1,8)==='PNG\r\n\x1a\n';
+
+    const jpeg =
+      bytes[0]===255 &&
+      bytes[1]===216 &&
+      bytes[2]===255;
+
+    const webp =
+      raw.slice(0,4)==='RIFF' &&
+      raw.slice(8,12)==='WEBP';
+
+    if (!(
+      m[1]==='png'&&png ||
+      m[1]==='jpeg'&&jpeg ||
+      m[1]==='webp'&&webp
+    )) return null;
+
+    return {
+      type:'image/'+m[1],
+      bytes
+    };
+
+  } catch (_) {
+    return null;
+  }
+}
+
+async function qcAuthorized(request, session) {
+
+  if (
+    typeof session !== 'string' ||
+    !session ||
+    session.length > 1024
+  ) return false;
+
+  // 沿用既有訂單管理者的伺服器端登入驗證。
+  // 使用不會符合一般訂單資料的搜尋字串。
+
+  const result = await proxyPost(
+    new Request(request.url,{
+      method:'POST',
+      headers:{
+        'content-type':'application/json'
+      },
+      body:JSON.stringify({
+        action:'orderPortal',
+        payload:{
+          dataJson:JSON.stringify({
+            op:'adminList',
+            session,
+            query:'__QUEENA_CALENDAR_AUTH_CHECK__'
+          })
+        }
+      })
+    })
+  );
+
+  if (!result.ok) return false;
+
+  const data = await result.json();
+
+  return !!data &&
+    data.success!==false &&
+    Array.isArray(data.orders) &&
+    Number.isFinite(Number(data.matched));
+}
+
+async function qcReadBounded(request) {
+
+  const max =
+    Math.ceil(QC_MAX_IMAGE/3)*4+8192;
+
+  const length =
+    Number(request.headers.get('content-length'));
+
+  if (
+    length>max ||
+    !request.body
+  ) return null;
+
+  const reader =
+    request.body.getReader();
+
+  const decoder =
+    new TextDecoder();
+
+  let total=0,text='';
+
+  try {
+
+    while(true) {
+
+      const {done,value} =
+        await reader.read();
+
+      if(done) break;
+
+      total += value.byteLength;
+
+      if(total>max){
+        await reader.cancel();
+        return null;
+      }
+
+      text += decoder.decode(
+        value,
+        {stream:true}
+      );
+    }
+
+    text += decoder.decode();
+
+    return JSON.parse(text);
+
+  } catch(_) {
+    return null;
+  }
+}
+
+async function qcHandle(request, env, pathname) {
+
+  const store = env.QUEENA_CALENDAR;
+
+  const pub =
+    pathname==='/api/monthly-calendar';
+
+  const image =
+    pathname==='/api/monthly-calendar/image';
+
+  if (pub || image) {
+
+    if(request.method!=='GET')
+      return qcError('Method not allowed',405);
+
+    if(!store)
+      return pub
+        ?jsonResponse({
+          success:true,
+          visible:false
+        })
+        :qcError('尚未公開月曆',404);
+
+    const record =
+      await store.get(QC_KEY,'json');
+
+    if(
+      !record ||
+      !record.visible ||
+      !record.image
+    )
+      return pub
+        ?jsonResponse({
+          success:true,
+          visible:false
+        })
+        :qcError('尚未公開月曆',404);
+
+    if(pub)
+      return jsonResponse({
+        success:true,
+        visible:true,
+        month:record.month,
+        revision:record.revision
+      });
+
+    const decoded =
+      qcSafeImage(record.image);
+
+    if(!decoded)
+      return qcError('圖片格式錯誤',404);
+
+    return new Response(
+      decoded.bytes,
+      {
+        headers:{
+          'content-type':decoded.type,
+          'cache-control':'no-store',
+          'x-content-type-options':'nosniff'
+        }
+      }
+    );
+  }
+
+  if(request.method!=='POST')
+    return qcError('Method not allowed',405);
+
+  const origin =
+    request.headers.get('origin');
+
+  if(
+    origin &&
+    origin!==new URL(request.url).origin
+  )
+    return qcError('來源不符',403);
+
+  if(!store)
+    return qcError(
+      '請先在 Cloudflare Pages 設定 QUEENA_CALENDAR KV 綁定',
+      503
+    );
+
+  const data =
+    await qcReadBounded(request);
+
+  if(
+    !data ||
+    typeof data!=='object'
+  )
+    return qcError(
+      '資料格式錯誤或圖片過大（上限 4 MB）',
+      400
+    );
+
+  if(!await qcAuthorized(request,data.session))
+    return qcError(
+      '管理者登入已失效或無法驗證，請重新登入',
+      401
+    );
+
+  if(data.op==='read') {
+
+    const record =
+      await store.get(QC_KEY,'json');
+
+    return jsonResponse({
+      success:true,
+      calendar:record||null
+    });
+  }
+
+  if(data.op!=='save')
+    return qcError('無效操作',400);
+
+  if(
+    !/^20\d{2}-(0[1-9]|1[0-2])$/.test(data.month||'') ||
+    typeof data.visible!=='boolean'
+  )
+    return qcError(
+      '請選擇正確年月與顯示狀態',
+      400
+    );
+
+  const prev =
+    await store.get(QC_KEY,'json');
+
+  const nextImage =
+    data.image===undefined
+      ?(prev&&prev.image||'')
+      :data.image;
+
+  if(nextImage && !qcSafeImage(nextImage))
+    return qcError(
+      '僅接受有效 JPG、PNG、WebP 圖片，且不超過 4 MB',
+      400
+    );
+
+  if(data.visible&&!nextImage)
+    return qcError(
+      '請先上傳月曆圖片',
+      400
+    );
+
+  const record = {
+    month:data.month,
+    visible:data.visible,
+    image:nextImage||'',
+    revision:crypto.randomUUID()
+  };
+
+  await store.put(
+    QC_KEY,
+    JSON.stringify(record)
+  );
+
+  return jsonResponse({
+    success:true,
+    calendar:{
+      month:record.month,
+      visible:record.visible,
+      revision:record.revision
+    }
+  });
+}
+
+// ===== End QUEENA monthly calendar =====
 
 export default {
 
@@ -940,6 +1265,20 @@ export default {
           status: 302,
           headers: {location: destination.toString(), 'cache-control': 'no-store'}
         });
+      }
+
+      // 獨立的月曆 API，不更動原有 API 與 OAuth 路由。
+      if ([
+        '/api/monthly-calendar',
+        '/api/monthly-calendar/image',
+        '/api/monthly-calendar/admin'
+      ].includes(url.pathname)) {
+
+        return await qcHandle(
+          request,
+          env,
+          url.pathname
+        );
       }
 
       /* =========================
@@ -1004,6 +1343,7 @@ export default {
           );
 
         if (m) {
+
           return serveShopPage(
             request,
             env,
@@ -1015,6 +1355,7 @@ export default {
         if (
           url.pathname === '/'
         ) {
+
           return serveShopPage(
             request,
             env,
@@ -1027,6 +1368,7 @@ export default {
           url.pathname ===
           '/index.html'
         ) {
+
           return env.ASSETS.fetch(
             request
           );
@@ -1050,7 +1392,6 @@ export default {
         },
         500
       );
-
     }
   }
 };
