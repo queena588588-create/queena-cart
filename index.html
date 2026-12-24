@@ -4639,7 +4639,7 @@ html[data-queena-share="1"] #queenaHomeEntry{
           <div class="mh-step"><b class="mh-n">2</b><div>分享商品與使用方式<small>使用方式、日常搭配與商品特色</small></div></div>
           <div class="mh-step"><b class="mh-n">3</b><div>一起找到合適的選擇<small>依照使用習慣與預算，提供選購資訊</small></div></div>
         </div>
-        <a class="mh-btn mh-btn-line" href="https://line.me/R/oaMessage/%40753hvrac/" target="_blank" rel="noopener">💬 LINE 諮詢仙女霜</a>
+        <a class="mh-btn mh-btn-line" href="https://line.me/R/oaMessage/%40753hvrac/?%E6%82%A8%E5%A5%BD%EF%BC%8C%E6%88%91%E6%83%B3%E4%BA%86%E8%A7%A3%EF%BC%9A%E5%B9%B3%E6%B3%B0%E7%A7%80%E4%BB%99%E5%A5%B3%E9%9C%9C%EF%BC%8C%E8%AB%8B%E6%8F%90%E4%BE%9B%E5%95%86%E5%93%81%E8%B3%87%E8%A8%8A%E8%88%87%E4%BD%BF%E7%94%A8%E5%BB%BA%E8%AD%B0%EF%BC%8C%E8%AC%9D%E8%AC%9D%E3%80%82" target="_blank" rel="noopener" data-qe-official-line-message="您好，我想了解：平泰秀仙女霜，請提供商品資訊與使用建議，謝謝。">💬 LINE 諮詢仙女霜</a>
       </div>
     </div>
   </section>
@@ -9713,6 +9713,7 @@ if(new URLSearchParams(location.search).get('manage')==='orders'&&!new URLSearch
 (function(){
   'use strict';
   var OA='@753hvrac';
+  var FRIEND_URL='https://line.me/R/ti/p/'+encodeURIComponent(OA);
   var GENERIC='您好，我想聯絡 QUEENA SELECT 官方客服。';
   function oaUrl(text){return 'https://line.me/R/oaMessage/'+encodeURIComponent(OA)+'/?'+encodeURIComponent(String(text||GENERIC));}
   function cartItems(){try{return typeof queenaCartLines_==='function'?queenaCartLines_().filter(function(x){return Number(x.qty)>0;}):[];}catch(e){return [];}}
@@ -9732,14 +9733,21 @@ if(new URLSearchParams(location.search).get('manage')==='orders'&&!new URLSearch
     dialog.style.cssText='width:min(460px,calc(100% - 32px));max-height:85dvh;box-sizing:border-box;border:1px solid #eadbd4;border-radius:22px;padding:24px;background:#fffaf7;color:#503b32;box-shadow:0 16px 60px #0003;overflow:auto;';
     var heading=document.createElement('h2');heading.id='qeOfficialLineTitle';heading.textContent=title;heading.style.cssText='font-size:20px;margin:0 0 16px;';
     var preview=document.createElement('p');preview.textContent=text;preview.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;margin:0 0 20px;';
-    var join=document.createElement('button');join.type='button';join.textContent='加入 LINE 官方帳號';join.style.cssText='display:block;width:100%;border:0;border-radius:14px;padding:16px;background:#06c755;color:#fff;font-size:18px;font-weight:700;cursor:pointer;';
-    var note=document.createElement('p');note.textContent='已自動幫你打好關鍵字，在 LINE 按「傳送」就好。';note.style.cssText='font-size:13px;line-height:1.6;color:#796b64;margin:10px 0 16px;';
+    var join=document.createElement('a');join.href=oaUrl(text);join.dataset.qeLineDirect='1';join.textContent='開啟官方 LINE 並帶入訊息';join.style.cssText='display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;border:0;border-radius:14px;padding:14px;background:#06c755;color:#fff;font-size:17px;font-weight:700;cursor:pointer;';
+    var friend=document.createElement('a');friend.href=FRIEND_URL;friend.dataset.qeLineDirect='1';friend.textContent='尚未加好友？加入官方 LINE';friend.style.cssText='display:block;box-sizing:border-box;text-align:center;text-decoration:none;margin-top:10px;border:1px solid #06c755;border-radius:14px;padding:12px;background:#fff;color:#168044;font-size:15px;font-weight:700;';
+    var copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.textContent='複製需求文字';copyBtn.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:10px;border:1px solid #eadbd4;border-radius:14px;padding:12px;background:white;color:#503b32;font-size:15px;font-weight:700;cursor:pointer;';
+    var copyStatus=document.createElement('p');copyStatus.setAttribute('role','status');copyStatus.style.cssText='margin:8px 0 0;color:#796b64;font-size:13px;line-height:1.5;';
+    copyBtn.addEventListener('click',async function(){
+      try{await navigator.clipboard.writeText(text);copyStatus.textContent='已複製，可到官方 LINE 貼上。';}
+      catch(e){var field=document.createElement('textarea');field.value=text;field.readOnly=true;field.setAttribute('aria-label','需求文字');field.style.cssText='width:100%;box-sizing:border-box;min-height:120px;margin-top:8px;';copyStatus.replaceChildren(document.createTextNode('請長按下方文字並複製。'),field);field.focus();field.select();}
+    });
+    var note=document.createElement('p');note.textContent='已是好友可直接帶入訊息，再於 LINE 按「傳送」。尚未加好友請先加入；若手機未自動帶入，可先複製需求再貼上。';note.style.cssText='font-size:13px;line-height:1.6;color:#796b64;margin:10px 0 16px;';
     var cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';cancel.style.cssText='display:block;margin:0 auto;border:0;background:transparent;color:#796b64;padding:8px 20px;cursor:pointer;';
     var lastFocus=document.activeElement;
-    dialog.append(heading,preview,join,note,cancel);document.body.appendChild(dialog);
+    dialog.append(heading,preview,join,friend,copyBtn,copyStatus,note,cancel);document.body.appendChild(dialog);
     dialog.addEventListener('close',function(){dialog.remove();if(lastFocus&&lastFocus.isConnected)lastFocus.focus();},{once:true});
     cancel.addEventListener('click',function(){dialog.close();});
-    join.addEventListener('click',function(){if(typeof qeTrack_==='function')qeTrack_('contact_line',{contact_method:'LINE'});dialog.close();window.location.href=oaUrl(text);});
+    join.addEventListener('click',function(){if(typeof qeTrack_==='function')qeTrack_('contact_line',{contact_method:'LINE'});});
     dialog.showModal();join.focus();
   }
   function askProduct(name){var n=String(name||'').trim();promptLine('詢問商品',n?'您好，我想了解以下商品：\n1. '+n+'\n\n請提供商品資訊，謝謝。':GENERIC);}
@@ -9750,11 +9758,11 @@ if(new URLSearchParams(location.search).get('manage')==='orders'&&!new URLSearch
     var order=document.querySelector('.checkoutSuccessOrder');if(order){var m=order.textContent.match(/[A-Za-z0-9_-]{6,}/);if(m)return '您好，我想詢問訂單：'+m[0]+'。';}
     var items=cartItems();return items.length?cartText(items):GENERIC;
   }
-  function normalize(root){(root||document).querySelectorAll('a[href*="line.me/"]').forEach(function(a){var text=anchorText(a);a.dataset.qeOfficialLineMessage=text;a.href=oaUrl(text);if(/開啟官方 LINE|加入官方 LINE 好友/.test(a.textContent))a.textContent='💚 開啟官方 LINE';});}
+  function normalize(root){(root||document).querySelectorAll('a[href*="line.me/"]').forEach(function(a){if(a.dataset.qeLineDirect||a.href.indexOf('/R/ti/p/')>=0)return;var text=anchorText(a);a.dataset.qeOfficialLineMessage=text;a.href=oaUrl(text);if(/開啟官方 LINE|加入官方 LINE 好友/.test(a.textContent))a.textContent='💚 開啟官方 LINE';});}
   document.addEventListener('click',function(e){
     var el=e.target&&e.target.nodeType===1?e.target:e.target&&e.target.parentElement;
     var t=el&&el.closest?el.closest('#sendBtn,.askBtn,[data-qe-info="contact"],[data-qe-mode="line"],a[href*="line.me/"]'):null;
-    if(!t)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    if(!t||t.dataset.qeLineDirect||((t.href||'').indexOf('/R/ti/p/')>=0))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
     if(t.id==='sendBtn'){
       var items=cartItems();if(!items.length){alert('請先把想詢問或訂購的商品加入購物車。');return;}
       if(typeof products!=='undefined'&&typeof queenaValidSpec_==='function'){var bad=items.find(function(x){var p=products.find(function(y){return y.name===x.name;})||{};return !Number.isSafeInteger(Number(x.qty))||Number(x.qty)<1||Number(x.qty)>99||!queenaValidSpec_(p,x.spec||'');});if(bad){alert('請先確認「'+bad.name+'」的規格與數量。');return;}}
