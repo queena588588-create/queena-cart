@@ -4543,6 +4543,7 @@ html[data-queena-share="1"] #queenaHomeEntry{
     </div>
   </div>
 </header><div id="mhNotebookSlot"></div><main id="mh-top">
+<div id="qeHomeCustomNotice" hidden style="background:#f9e8eb;color:#8e3753;text-align:center;padding:9px 14px;font-size:14px;line-height:1.5;white-space:pre-line"></div>
   <!-- 02 品牌主視覺（小版） -->
   <div class="mh-hero">
     <div class="mh-wrap">
@@ -8769,8 +8770,8 @@ function openSharedQueenaProduct(){
     var hotNames=new Set(hot.map(function(p){return p.name;}));
     renderHomeTrack('qePickTrack',products.filter(function(p){return !!p.pick&&!hotNames.has(p.name);}).slice(0,4),'');
     var pickTrack=document.getElementById('qePickTrack');if(pickTrack&&!pickTrack.querySelector('.mh-card'))pickTrack.innerHTML='';
-    var consult=products.find(function(p){return /平泰秀|仙女霜/.test(p.name||'')&&p.photo;});
-    var image=document.getElementById('mhConsultPhoto');if(consult&&image){image.src=consult.photo;image.alt=consult.name;}
+    if(typeof window.queenaApplyConfiguredConsultPhoto==='function'){window.queenaApplyConfiguredConsultPhoto();}else{var consult=products.find(function(p){return /平泰秀|仙女霜/.test(p.name||'')&&p.photo;});
+    var image=document.getElementById('mhConsultPhoto');if(consult&&image){image.src=consult.photo;image.alt=consult.name;}}
     mhFilter();
   };
   function mhCartCount(){var old=document.getElementById('cartCount'),badge=document.getElementById('mhCartCount');if(old&&badge)badge.textContent=old.textContent;}
@@ -9666,9 +9667,9 @@ function adminEdit(o){currentEdit=o;show('編輯訂單');body.replaceChildren();
  const recovery=el('section',null,'qmCard');recovery.append(el('h3','協助客人找回訂單'),el('p','舊訂單或換手機可建立補查連結，手動傳給該位客人。任何持有連結的人都能查這筆訂單，請勿公開。','qmHint'));const rs=state(recovery);const rb=btn('產生並複製補查連結',async()=>{rb.disabled=true;try{const d=await api('adminRecovery',{session:adminSession,orderId:o.orderId});await copy(lookupLink(d.orderId,d.token),rs);o.revision='';rs.appendChild(el('p','補查連結已更新。若還要修改訂單，請先返回列表重新開啟。','qmHint'));}catch(e){rs.textContent=e.message;}finally{rb.disabled=false;}});recovery.appendChild(rb);body.appendChild(recovery);
 }
 function mountTools(){const mobile=document.querySelector('#mobileSite .mHeader');if(mobile){const row=el('div',null,'qmHomeTools'),b=btn('查詢訂單',customerView);b.className='qmEntry';row.appendChild(b);mobile.appendChild(row);}const desktop=document.querySelector('.shopTopInner');if(desktop){const b=btn('查詢訂單',customerView);b.className='qmEntry';desktop.appendChild(b);}
- const footers=[document.querySelector('#queenaHomeEntry .qeFooter'),document.querySelector('#mobileSite .mMain'),document.querySelector('body > .wrap')].filter(Boolean);footers.forEach((parent,index)=>{const row=el('div',null,'qmFooterTools'+(parent.classList.contains('mMain')?' qmMobileFooter':''));const count=el('span','累積瀏覽次數 —');count.dataset.qmVisit='';const customer=btn('查詢訂單',customerView);customer.className='qmEntry';row.appendChild(count);if(!parent.matches('#queenaHomeEntry .qeFooter'))row.appendChild(customer);parent.appendChild(row);});
+ const footers=[document.querySelector('#mobileSite .mMain'),document.querySelector('body > .wrap')].filter(Boolean);footers.forEach(parent=>{const row=el('div',null,'qmFooterTools'+(parent.classList.contains('mMain')?' qmMobileFooter':''));const customer=btn('查詢訂單',customerView);customer.className='qmEntry';row.appendChild(customer);parent.appendChild(row);});
  const receipt=document.getElementById('checkoutReceiptActions');if(receipt){const row=el('div',null,'qmActions');row.append(btn('查詢我的訂單',customerView),btn('複製查詢連結',async()=>{const idNode=document.querySelector('.checkoutSuccessOrder');const id=idNode?idNode.textContent.replace('訂單編號：','').trim():'';const k=readKeys().find(k=>k.orderId===id);const s=state(row);if(k)await copy(lookupLink(id,k.token),s);else s.textContent='尚未保存查詢憑證，請聯絡官方客服。';}));receipt.insertBefore(row,receipt.firstChild);receipt.insertBefore(el('p','此瀏覽器可快速查詢訂單資料。','qmHint'),row.nextSibling);}
- api('visit').then(d=>document.querySelectorAll('[data-qm-visit]').forEach(e=>e.textContent='累積瀏覽次數 '+Number(d.total).toLocaleString('zh-TW'))).catch(()=>document.querySelectorAll('[data-qm-visit]').forEach(e=>e.textContent='瀏覽次數暫時無法取得'));
+ api('visit').catch(()=>{});
  const params=new URLSearchParams(location.hash.slice(1)),link=params.get('order_lookup');if(link){const at=link.lastIndexOf(':'),orderId=link.slice(0,at),token=link.slice(at+1);if(/^Q\d{8}-(?:[1-9]\d{0,2}|1000)$/.test(orderId)&&/^[a-f0-9]{64}$/.test(token)){const a=readKeys().filter(k=>k.orderId!==orderId);a.push({orderId:orderId,token:token});writeKeys(a);history.replaceState(null,'',location.pathname+location.search);customerView();}}
 }
 mountTools();window.qmOpenOrders=customerView;
@@ -9888,7 +9889,10 @@ async function init(){if(initPromise)return initPromise;initPromise=initOnce();t
 async function initOnce(){
  if(!config){try{const c=JSON.parse(sessionStorage.getItem(CONFIG)||'null');if(c&&Date.now()-c.at>=0&&Date.now()-c.at<5*60*1000&&c.value&&c.value.enabled===true&&/^\d+-[A-Za-z0-9]+$/.test(c.value.liffId||''))config=c.value;}catch(e){}if(!config){config=await api('memberConfig');if(config.enabled)try{sessionStorage.setItem(CONFIG,JSON.stringify({at:Date.now(),value:{enabled:true,liffId:config.liffId}}));}catch(e){}}}if(!config.enabled)throw new Error('會員登入尚未啟用，目前仍可直接填寫資料下單。');
  if(!window.liff){const sdk=document.querySelector('script[src*="static.line-scdn.net/liff"]');if(sdk)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('LINE 登入元件載入逾時，請重試或直接填寫下單')),10000);sdk.addEventListener('load',()=>{clearTimeout(timer);resolve();},{once:true});sdk.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('LINE 登入元件載入失敗'));},{once:true});});}if(!window.liff)throw new Error('LINE 登入元件尚未載入，請稍後再試');
- if(!initialized){try{await liff.init({liffId:config.liffId});initialized=true;}catch(e){config=null;try{sessionStorage.removeItem(CONFIG);}catch(ignore){}throw e;}}
+ if(!initialized){try{
+  const isTestMemberHost=location.hostname==='homepage-2027-test.queena-cart.pages.dev';
+  const activeLiffId=isTestMemberHost?'2011084503-v4FPhlMB':config.liffId;
+  await liff.init({liffId:activeLiffId});initialized=true;}catch(e){config=null;try{sessionStorage.removeItem(CONFIG);}catch(ignore){}throw e;}}
 }
 let applyingMember=false,lastMemberShipping='';
 function deliveryProfile(profile,shipping){const p=Object.assign({},profile||{});p.shipping=shipping;p.storeArea=/7-11$/.test(shipping)?p.sevenStoreArea:/全家$/.test(shipping)?p.familyStoreArea:'';p.storeName=/7-11$/.test(shipping)?p.sevenStoreName:/全家$/.test(shipping)?p.familyStoreName:'';return p;}
@@ -9914,7 +9918,10 @@ async function loadProfile(){
  status.textContent=d.profile?'已登入，已帶入常用資料；請確認本次收件資訊。':'已登入，請填寫資料；勾選保存後，下次可自動帶入。';syncMemberEntry();window.dispatchEvent(new CustomEvent('qeMemberChanged',{detail:{phase:'ready'}}));
  if(!savedProfile||!savedProfile.buyerName||!/^09\d{8}$/.test(savedProfile.buyerPhone||''))openProfile(true);
 }
-async function begin(target){if(blocked())return;signedOut=false;sessionStorage.removeItem('qeMemberSignedOutV1');returnTarget=typeof target==='string'&&['checkout','orders','profile'].includes(target)?target:'checkout';working=true;login.disabled=true;status.textContent='正在連接 LINE…';let success=false,view=null;try{await init();if(!liff.isLoggedIn()){draft();const u=new URL(location.href);u.searchParams.set('member','checkout');u.searchParams.set('member_return',returnTarget);u.hash='';liff.login({redirectUri:u.href});return;}const task=authenticate();if(returnTarget==='orders'&&window.qmOpenOrders)view=window.qmOpenOrders();success=await task;}catch(e){clearOrderView(true,'error');showLoginError(e.message);}finally{working=false;login.disabled=false;}if(success){if(view)await view;else await resume();}}
+async function begin(target){if(blocked())return;
+if(location.hostname.endsWith('.queena-cart.pages.dev')&&location.hostname!=='homepage-2027-test.queena-cart.pages.dev'){
+ alert('請使用固定的測試網址登入會員：homepage-2027-test.queena-cart.pages.dev');return;
+}signedOut=false;sessionStorage.removeItem('qeMemberSignedOutV1');returnTarget=typeof target==='string'&&['checkout','orders','profile'].includes(target)?target:'checkout';working=true;login.disabled=true;status.textContent='正在連接 LINE…';let success=false,view=null;try{await init();if(!liff.isLoggedIn()){draft();const u=new URL(location.href);u.searchParams.set('member','checkout');u.searchParams.set('member_return',returnTarget);u.hash='';liff.login({redirectUri:u.href});return;}const task=authenticate();if(returnTarget==='orders'&&window.qmOpenOrders)view=window.qmOpenOrders();success=await task;}catch(e){clearOrderView(true,'error');showLoginError(e.message);}finally{working=false;login.disabled=false;}if(success){if(view)await view;else await resume();}}
 login.addEventListener('click',()=>begin('checkout'));
 function logoutMember(){if(blocked())return;signedOut=true;sessionStorage.setItem('qeMemberSignedOutV1','1');try{if(initialized&&liff.isLoggedIn())liff.logout();}catch(e){}reset();ordersRequest=null;sessionStorage.removeItem(DRAFT);queenaLocalStorage.removeItem(DRAFT);syncMemberEntry();status.textContent='已登出，常用資料已清除。可重新登入其他帳號。';}
 logout.addEventListener('click',logoutMember);
@@ -10048,5 +10055,64 @@ window.qcRefreshCalendar();
 #queenaHomeEntry .mh-head-actions .mh-search{display:flex!important;align-items:center;justify-content:center;min-width:40px;min-height:40px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 10px}
 @media(max-width:1199px){#queenaHomeEntry .mh-search-label{display:none}}
 </style>
+
+<script id="qe-home-settings">
+(function(){
+  'use strict';
+  var cfg=Object.create(null), has=function(k){return Object.prototype.hasOwnProperty.call(cfg,k);};
+  var root=document.getElementById('queenaHomeEntry');
+  if(!root)return;
+  function content(k,fallback){return has(k)?cfg[k]:fallback;}
+  function setText(el,k){if(el&&has(k)){el.textContent=cfg[k];el.style.whiteSpace='pre-line';}}
+  function select(s){return root.querySelector(s);}
+  function imageUrl(value){try{if(!value)return '';var u=new URL(value,location.origin);return u.protocol==='https:'||(u.origin===location.origin&&u.protocol==='http:')?u.href:'';}catch(e){return '';}}
+  function setImg(img,url,fallback){if(!img)return;var target=imageUrl(url)||imageUrl(fallback);if(!target||img.src===target)return;img.addEventListener('error',function onError(){var safe=imageUrl(fallback);if(safe&&img.src!==safe)img.src=safe;},{once:true});img.src=target;}
+  function showSection(id,key){if(!has(key))return;var on=cfg[key]!=='關',sec=select('#'+id);if(sec)sec.style.display=on?'':'none';root.querySelectorAll('a[href="#'+id+'"]').forEach(function(a){a.style.display=on?'':'none';});}
+  window.queenaApplyConfiguredConsultPhoto=function(){
+    var img=select('#mhConsultPhoto'),list=typeof products!=='undefined'&&Array.isArray(products)?products:[],name=content('consult_product','仙女霜').trim();
+    var p=list.find(function(x){return name&&String(x.name||'').trim()===name&&x.photo;});
+    if(!p&&!has('consult_product'))p=list.find(function(x){return /平泰秀|仙女霜/.test(x.name||'')&&x.photo;});
+    var title=content('consult_title','平泰秀仙女霜');
+    if(img){img.alt=title||'Queena 專屬諮詢';setImg(img,content('consult_image','')||(p&&p.photo)||'/queena-home-avatar.jpg','/queena-home-avatar.jpg');}
+  };
+  function render(){
+    var notice=select('#qeHomeCustomNotice');
+    if(notice&&has('notice')){notice.textContent=cfg.notice;notice.hidden=!cfg.notice.trim();}
+    var h=select('.mh-hero h1');
+    if(h&&has('hero_title')){
+      var parts=cfg.hero_title.split('×');h.textContent='';
+      if(parts.length>1){h.appendChild(document.createTextNode(parts.shift().trim()+' × '));var em=document.createElement('em');em.textContent=parts.join('×').trim();h.appendChild(em);}else{h.textContent=cfg.hero_title;}
+    }
+    setText(select('.mh-hero .mh-sub'),'hero_sub');
+    setText(select('.mh-hero .mh-standard'),'hero_standard');
+    showSection('mh-consult','consult_visible');
+    setText(select('#mh-consult .mh-sec-head h2'),'consult_heading');
+    setText(select('#mh-consult .mh-sec-head p'),'consult_intro');
+    setText(select('#mh-consult .mh-bd h3'),'consult_title');
+    setText(select('#mh-consult .mh-bd > p'),'consult_desc');
+    root.querySelectorAll('#mh-consult .mh-step small').forEach(function(el,i){setText(el,'consult_step'+(i+1));});
+    var btn=select('#mh-consult a.mh-btn-line');
+    if(btn){setText(btn,'consult_button');if(has('consult_title')||has('consult_message')){var title=content('consult_title','平泰秀仙女霜');btn.setAttribute('data-qe-official-line-message',content('consult_message','')||('您好，我想了解：'+title+'，請提供商品資訊與使用建議，謝謝。'));}}
+    window.queenaApplyConfiguredConsultPhoto();
+    showSection('mh-picks','picks_visible');
+    setText(select('#mh-picks .mh-sec-head h2'),'picks_heading');
+    setText(select('#mh-picks .mh-sec-head p'),'picks_intro');
+    root.querySelectorAll('#mh-picks .mh-pick').forEach(function(card,i){
+      var key='pick'+(i+1)+'_';setText(card.querySelector('.mh-who'),key+'tag');setText(card.querySelector('h3'),key+'title');setText(card.querySelector('.mh-bd > p:not(.mh-quote)'),key+'desc');setText(card.querySelector('.mh-quote'),key+'quote');
+      var img=card.querySelector('img');if(img&&has(key+'image')){setImg(img,cfg[key+'image'],'/queena-home-theme-'+(i+1)+'.jpg');if(has(key+'title'))img.alt=cfg[key+'title'];}
+      var link=card.querySelector('.mh-pick-link');if(link&&has(key+'category')&&cfg[key+'category'].trim())link.setAttribute('data-qe-name',cfg[key+'category'].trim());
+    });
+  }
+  function init(){
+    if(typeof apiGet!=='function')return;
+    apiGet('homepage').then(function(data){
+      if(!data||!Array.isArray(data.homepage))return;
+      data.homepage.forEach(function(row){var match=/^__qe_home_([a-z0-9_]+)$/.exec(String(row.category||''));if(match){cfg[match[1]]=row.title==='__QE_EMPTY__'?'':String(row.title==null?'':row.title);}});
+      if(Object.keys(cfg).length)render();
+    }).catch(function(){console.warn('首頁設定暫時無法載入，保留原本首頁內容。');});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
 </body>
 </html>
