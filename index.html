@@ -4760,7 +4760,7 @@ Q｜收到商品有問題怎麼辦？
 
     <div class="mSearchBox" id="mSearchBox">
       <span class="mSearchGlyph">⌕</span>
-      <input id="mSearch" type="search" placeholder="搜尋商品、品牌、關鍵字">
+      <input id="mSearch" type="search" placeholder="全館搜尋商品、品牌、關鍵字">
     </div>
   </header>
 
@@ -4900,7 +4900,7 @@ Q｜收到商品有問題怎麼辦？
         id="search"
         class="search"
         type="search"
-        placeholder="搜尋商品、品牌、關鍵字..."
+        placeholder="全館搜尋商品、品牌、關鍵字..."
       >
     </div>
 
@@ -5833,6 +5833,21 @@ const QUEENA_CATEGORY_ICONS = {
   '香港獨家':'◎'
 };
 
+// 商品分類開關僅控制入口，不改動商品資料。空分類自動隱藏。
+function queenaCatalogCategoryNames_(list,order){
+  const disabled=window.queenaCatalogHiddenCategories_||[];
+  const present=new Set();
+  (Array.isArray(list)?list:[]).forEach(function(p){
+    String(p.category||'').split(/[,，]/).map(function(v){return v.trim();}).filter(Boolean).forEach(function(v){
+      if(v!=='全部'&&!disabled.includes(v))present.add(v);
+    });
+  });
+  const ordered=['全部'];
+  (order||[]).forEach(function(v){if(present.delete(v))ordered.push(v);});
+  present.forEach(function(v){ordered.push(v);});
+  return ordered;
+}
+
 function buildCategories(){
   const categoryOrder=[
     '全部','生鮮美食','3C','夏日必備','居家生活','廚房用品',
@@ -5841,8 +5856,10 @@ function buildCategories(){
   ];
 
   categories.innerHTML='';
-
-  categoryOrder.forEach(function(name){
+  const visible=queenaCatalogCategoryNames_(products,categoryOrder);
+  if(!visible.includes(activeCategory))activeCategory='全部';
+  if(sectionTitle)sectionTitle.textContent=activeCategory==='全部'?'全部好物':activeCategory;
+  visible.forEach(function(name){
     createCategoryButton(name);
   });
 }
@@ -5870,6 +5887,7 @@ function createCategoryButton(name){
   btn.addEventListener('click', function(){
 
     activeCategory = name;
+    if(search)search.value='';
 
     document.querySelectorAll('.cat')
       .forEach(function(b){
@@ -5927,7 +5945,7 @@ function render(){
           });
 
       const matchCategory =
-        activeCategory === '全部' ||
+        !!keyword || activeCategory === '全部' ||
         productCategories.includes(activeCategory);
 
       const searchText = [
@@ -5949,6 +5967,8 @@ function render(){
     });
 
   count.textContent = result.length + ' 件';
+  if(sectionTitle)sectionTitle.textContent=keyword?'全館搜尋結果':(activeCategory==='全部'?'全部好物':activeCategory);
+  if(empty)empty.textContent=keyword?'找不到符合的好物，請試試其他關鍵字。':'目前沒有商品，歡迎瀏覽其他分類。';
 
   grid.innerHTML = '';
 
@@ -7129,10 +7149,11 @@ if(lineLoginError){
 // 搜尋
 // ==============================
 
-search.addEventListener(
-  'input',
-  render
-);
+search.addEventListener('input',function(){
+  activeCategory='全部';
+  buildCategories();
+  render();
+});
 
 
 // ==============================
@@ -7809,8 +7830,10 @@ function renderMobileCategories(){
 
   if(!wrap) return;
 
+  const visible=queenaCatalogCategoryNames_(products,MOBILE_CATEGORY_ORDER);
+  if(!visible.includes(mobileCategory))mobileCategory='全部';
   wrap.innerHTML =
-    MOBILE_CATEGORY_ORDER
+    visible
       .map(function(cat){
         return (
           '<button type="button" class="mCat ' +
@@ -7838,6 +7861,7 @@ function renderMobileCategories(){
           btn.getAttribute('data-mobile-cat') || '全部';
 
         mobileMode = 'all';
+        const input=document.getElementById('mSearch');if(input)input.value='';
 
         renderMobileAllProducts();
 
@@ -7876,13 +7900,14 @@ function mobileFilterResult(){
       p.name || '',
       p.websiteIntro || '',
       p.keyword || '',
-      p.category || ''
+      p.category || '',
+      p.specs || ''
     ].join(' ').toLowerCase();
 
     const searchMatch =
       !keyword || text.includes(keyword);
 
-    return specialMatch && categoryMatch && searchMatch;
+    return keyword ? searchMatch : specialMatch && categoryMatch;
 
   });
 }
@@ -7911,8 +7936,12 @@ function renderMobileAllProducts(){
   const title =
     document.getElementById('mAllTitle');
 
+  const mobileSearchInput=document.getElementById('mSearch');
+  const isSearching=!!(mobileSearchInput&&mobileSearchInput.value.trim());
   if(title){
-    if(mobileMode === 'hot'){
+    if(isSearching){
+      title.textContent='全館搜尋結果';
+    }else if(mobileMode === 'hot'){
       title.textContent = '本週熱門';
     }else if(mobileMode === 'new'){
       title.textContent = '新品上架';
@@ -7953,6 +7982,7 @@ function renderMobileAllProducts(){
       .join('');
 
   if(empty){
+    empty.textContent=isSearching?'找不到符合的好物，請試試其他關鍵字。':'目前沒有商品，歡迎瀏覽其他分類。';
     empty.style.display =
       result.length ? 'none' : 'block';
   }
@@ -8061,6 +8091,7 @@ document.addEventListener('DOMContentLoaded',function(){
   if(search){
     search.addEventListener('input',function(){
       mobileMode = 'all';
+      mobileCategory = '全部';
       renderMobileAllProducts();
     });
   }
@@ -8087,6 +8118,7 @@ document.addEventListener('DOMContentLoaded',function(){
           btn.getAttribute('data-mobile-category') || 'all';
 
         mobileCategory = '全部';
+        const input=document.getElementById('mSearch');if(input)input.value='';
 
         renderMobileAllProducts();
 
@@ -8598,7 +8630,10 @@ function openSharedQueenaProduct(){
     // 不准先把首頁關掉後留下一個空商城。
     if(!productReady){ return false; }
 
+    if(mode==='cat'&&name&&!queenaCatalogCategoryNames_(products,[]).includes(name)){mode='all';}
     if(mode === 'all'){
+      activeCategory='全部';
+      if(typeof mobileMode!=='undefined'){mobileMode='all';mobileCategory='全部';}
       if(mobile && typeof renderMobileApp === 'function'){
         try{ renderMobileApp(); }catch(e){}
       }else{
@@ -8693,6 +8728,8 @@ function openSharedQueenaProduct(){
       return;
     }
 
+    // 從首頁重新進入商城，清除先前搜尋，避免殘留篩選。
+    ['search','mSearch'].forEach(function(id){var input=document.getElementById(id);if(input)input.value='';});
     pendingTarget = {mode:mode,name:name || ''};
     hideHome();
     scheduleApply();
@@ -8766,6 +8803,24 @@ function openSharedQueenaProduct(){
   window.queenaRenderHomeHighlights=function(){
     if(typeof products==='undefined'||!Array.isArray(products))return;
     var hot=products.filter(function(p){return !!p.hot;});
+    if(typeof queenaProductLoadState!=='undefined'&&queenaProductLoadState==='loaded'){
+      var available=queenaCatalogCategoryNames_(products,[]);
+      var hotAvailable=queenaCatalogCategoryNames_(hot,[]);
+      document.querySelectorAll('#mh-cats .mh-cat[data-qe-name]').forEach(function(btn){
+        btn.style.display=available.includes(btn.getAttribute('data-qe-name'))?'':'none';
+      });
+      document.querySelectorAll('#mh-picks .mh-pick-link[data-qe-name]').forEach(function(btn){
+        btn.style.display=available.includes(btn.getAttribute('data-qe-name'))?'':'none';
+      });
+      var chips=document.querySelectorAll('#queenaHomeEntry [data-mh-filter]');
+      var reset=false;
+      chips.forEach(function(btn){
+        var ok=hotAvailable.includes(btn.getAttribute('data-mh-filter'));
+        btn.style.display=ok?'':'none';
+        if(!ok&&btn.classList.contains('mh-on'))reset=true;
+      });
+      if(reset)chips.forEach(function(btn){btn.classList.toggle('mh-on',btn.getAttribute('data-mh-filter')==='全部');});
+    }
     renderHomeTrack('qeThisWeekTrack',hot,'目前還沒有本週熱門商品');
     var hotNames=new Set(hot.map(function(p){return p.name;}));
     renderHomeTrack('qePickTrack',products.filter(function(p){return !!p.pick&&!hotNames.has(p.name);}).slice(0,4),'');
@@ -10076,6 +10131,19 @@ window.qcRefreshCalendar();
     if(img){img.alt=title||'Queena 專屬諮詢';setImg(img,content('consult_image','')||(p&&p.photo)||'/queena-home-avatar.jpg','/queena-home-avatar.jpg');}
   };
   function render(){
+    // Google 試算表中各分類開關（關閉不代表商品下架）。
+    var categoryNames=['生鮮美食','3C','夏日必備','居家生活','廚房用品','兒童用品專區','貼身衣物','保養美妝','日常保健','香氛美學','輕珠寶','全球代購','服飾配件','香港獨家'];
+    var hiddenCats=categoryNames.filter(function(name,i){return content('catalog_cat_'+i,'開').trim()==='關';});
+    content('catalog_hidden_extra','').split(/[,，\n、]/).map(function(name){return name.trim();}).filter(Boolean).forEach(function(name){if(!hiddenCats.includes(name))hiddenCats.push(name);});
+    window.queenaCatalogHiddenCategories_=hiddenCats;
+    if(typeof queenaProductLoadState!=='undefined'&&queenaProductLoadState==='loaded'){
+      if(typeof window.queenaRenderHomeHighlights==='function')window.queenaRenderHomeHighlights();
+      if(!document.documentElement.classList.contains('shared-product-mode')&&!document.documentElement.classList.contains('shared-product-initial')){
+        if(typeof buildCategories==='function')buildCategories();
+        if(typeof render==='function')render();
+        if(typeof renderMobileAllProducts==='function')renderMobileAllProducts();
+      }
+    }
     var notice=select('#qeHomeCustomNotice');
     if(notice&&has('notice')){notice.textContent=cfg.notice;notice.hidden=!cfg.notice.trim();}
     var h=select('.mh-hero h1');
@@ -10094,6 +10162,23 @@ window.qcRefreshCalendar();
     var btn=select('#mh-consult a.mh-btn-line');
     if(btn){setText(btn,'consult_button');if(has('consult_title')||has('consult_message')){var title=content('consult_title','平泰秀仙女霜');btn.setAttribute('data-qe-official-line-message',content('consult_message','')||('您好，我想了解：'+title+'，請提供商品資訊與使用建議，謝謝。'));}}
     window.queenaApplyConfiguredConsultPhoto();
+    // 關於 Queena：只讀試算表新增的首頁設定，不更動完整品牌介紹、會員或購物流程。
+    showSection('mh-about','about_visible');
+    setText(select('#mh-about .mh-sec-head h2'),'about_heading');
+    setText(select('#mh-about .mh-sec-head p'),'about_intro');
+    setText(select('#mh-about .mh-about > div:nth-child(2) > h3'),'about_title');
+    setText(select('#mh-about .mh-about > div:nth-child(2) > p'),'about_desc');
+    var aboutImage=select('#mh-about .mh-portrait img');
+    if(aboutImage&&has('about_image'))setImg(aboutImage,cfg.about_image,'/queena-home-avatar.jpg');
+    root.querySelectorAll('#mh-about .mh-rule').forEach(function(el,i){
+      var key='about_rule'+(i+1);
+      if(has(key)){setText(el,key);el.style.display=cfg[key].trim()?'':'none';}
+    });
+    var aboutBtn=select('#mhReadAbout');
+    if(aboutBtn&&has('about_button')){
+      setText(aboutBtn,'about_button');
+      aboutBtn.style.display=cfg.about_button.trim()?'':'none';
+    }
     showSection('mh-picks','picks_visible');
     setText(select('#mh-picks .mh-sec-head h2'),'picks_heading');
     setText(select('#mh-picks .mh-sec-head p'),'picks_intro');
@@ -10101,6 +10186,9 @@ window.qcRefreshCalendar();
       var key='pick'+(i+1)+'_';setText(card.querySelector('.mh-who'),key+'tag');setText(card.querySelector('h3'),key+'title');setText(card.querySelector('.mh-bd > p:not(.mh-quote)'),key+'desc');setText(card.querySelector('.mh-quote'),key+'quote');
       var img=card.querySelector('img');if(img&&has(key+'image')){setImg(img,cfg[key+'image'],'/queena-home-theme-'+(i+1)+'.jpg');if(has(key+'title'))img.alt=cfg[key+'title'];}
       var link=card.querySelector('.mh-pick-link');if(link&&has(key+'category')&&cfg[key+'category'].trim())link.setAttribute('data-qe-name',cfg[key+'category'].trim());
+      if(link&&typeof queenaProductLoadState!=='undefined'&&queenaProductLoadState==='loaded'){
+        link.style.display=queenaCatalogCategoryNames_(products,[]).includes(link.getAttribute('data-qe-name'))?'':'none';
+      }
     });
   }
   function init(){
