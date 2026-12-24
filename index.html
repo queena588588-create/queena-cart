@@ -10130,20 +10130,12 @@ window.qcRefreshCalendar();
     var title=content('consult_title','平泰秀仙女霜');
     if(img){img.alt=title||'Queena 專屬諮詢';setImg(img,content('consult_image','')||(p&&p.photo)||'/queena-home-avatar.jpg','/queena-home-avatar.jpg');}
   };
-  function render(){
+  function renderHomeSettings(){
     // Google 試算表中各分類開關（關閉不代表商品下架）。
     var categoryNames=['生鮮美食','3C','夏日必備','居家生活','廚房用品','兒童用品專區','貼身衣物','保養美妝','日常保健','香氛美學','輕珠寶','全球代購','服飾配件','香港獨家'];
     var hiddenCats=categoryNames.filter(function(name,i){return content('catalog_cat_'+i,'開').trim()==='關';});
     content('catalog_hidden_extra','').split(/[,，\n、]/).map(function(name){return name.trim();}).filter(Boolean).forEach(function(name){if(!hiddenCats.includes(name))hiddenCats.push(name);});
     window.queenaCatalogHiddenCategories_=hiddenCats;
-    if(typeof queenaProductLoadState!=='undefined'&&queenaProductLoadState==='loaded'){
-      if(typeof window.queenaRenderHomeHighlights==='function')window.queenaRenderHomeHighlights();
-      if(!document.documentElement.classList.contains('shared-product-mode')&&!document.documentElement.classList.contains('shared-product-initial')){
-        if(typeof buildCategories==='function')buildCategories();
-        if(typeof render==='function')render();
-        if(typeof renderMobileAllProducts==='function')renderMobileAllProducts();
-      }
-    }
     var notice=select('#qeHomeCustomNotice');
     if(notice&&has('notice')){notice.textContent=cfg.notice;notice.hidden=!cfg.notice.trim();}
     var h=select('.mh-hero h1');
@@ -10190,13 +10182,21 @@ window.qcRefreshCalendar();
         link.style.display=queenaCatalogCategoryNames_(products,[]).includes(link.getAttribute('data-qe-name'))?'':'none';
       }
     });
+    if(typeof queenaProductLoadState!=='undefined'&&queenaProductLoadState==='loaded'){
+      try{if(typeof window.queenaRenderHomeHighlights==='function')window.queenaRenderHomeHighlights();}catch(e){console.warn('首頁熱門商品更新失敗。',e);}
+      if(!document.documentElement.classList.contains('shared-product-mode')&&!document.documentElement.classList.contains('shared-product-initial')){
+        try{if(typeof buildCategories==='function')buildCategories();}catch(e){console.warn('商品分類更新失敗。',e);}
+        try{if(typeof render==='function')render();}catch(e){console.warn('商品分類更新失敗。',e);}
+        try{if(typeof renderMobileAllProducts==='function')renderMobileAllProducts();}catch(e){console.warn('商品分類更新失敗。',e);}
+      }
+    }
   }
   function init(){
     if(typeof apiGet!=='function')return;
     apiGet('homepage').then(function(data){
       if(!data||!Array.isArray(data.homepage))return;
       data.homepage.forEach(function(row){var match=/^__qe_home_([a-z0-9_]+)$/.exec(String(row.category||''));if(match){cfg[match[1]]=row.title==='__QE_EMPTY__'?'':String(row.title==null?'':row.title);}});
-      if(Object.keys(cfg).length)render();
+      if(Object.keys(cfg).length)renderHomeSettings();
     }).catch(function(){console.warn('首頁設定暫時無法載入，保留原本首頁內容。');});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
