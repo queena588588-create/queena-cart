@@ -4509,6 +4509,19 @@ html.shared-product-initial #queenaHomeEntry::after{
 </script>
 
 <style id="queenaSharedProductInitialGuardStyle">
+/* 首頁與商城為兩個獨立畫面；舊商城保留作為商品瀏覽頁。 */
+html:not(.shared-product-initial):not(.shared-product-mode):not([data-queena-share="1"]) #queenaHomeEntry:not([hidden]):not([style*="display: none"]):not([style*="display:none"]) ~ :is(#mobileSite,.shopTop,.wrap,.desktopSocial,.cartBar){
+  display:none!important;
+}
+/* 搜尋時僅顯示搜尋結果，不讓首頁主視覺、熱門、新品占用第一屏。 */
+html.qe-desktop-search body > .wrap > :is(.hero,.featuredSections,.siteUpdated,#categories),
+html.qe-mobile-search #mobileSite :is(.mHero,#mHotSection,#mNewSection,#mPickSection,#mCategories){
+  display:none!important;
+}
+html.qe-desktop-search body > .wrap > .topline,
+html.qe-mobile-search #mAllSection{margin-top:12px}
+#couponWelcomeOverlay{z-index:110000!important}
+
 html.shared-product-initial #queenaHomeEntry{
   display:none !important;
 }
@@ -4556,6 +4569,7 @@ html[data-queena-share="1"] #queenaHomeEntry{
             <a class="mh-btn mh-btn-rose" href="#mh-hot">立即逛逛 ↓</a>
             <a class="mh-btn mh-btn-line" href="https://line.me/R/ti/p/%40753hvrac" target="_blank" rel="noopener">💬 LINE 諮詢</a>
           </div>
+          <button type="button" id="qeCouponEntry" class="mh-text-button" style="color:#a14e68;margin-top:8px;font-size:.85rem">🎟️ 領取購物券</button>
           <p class="mh-standard">品質把關・真心推薦・貼心服務</p>
         </div>
         <div class="mh-hero-media">
@@ -5140,6 +5154,7 @@ let cart = {};
 
 const QUEENA_COUPON_KEY = 'queenaCoupon50030';
 const QUEENA_COUPON_DISMISSED_KEY = 'queenaCoupon50030Dismissed';
+const QUEENA_COUPON_SEEN_KEY = 'queenaCoupon50030Seen';
 const QUEENA_COUPON_ITEM_NAME =
   '🎟️ 網站限定購物券｜滿 $500 折 $30（符合資格時使用）';
 
@@ -5186,14 +5201,31 @@ function setupQueenaCoupon(){
     });
   }
 
-  if(
-    overlay &&
-    !hasQueenaCoupon() &&
-    queenaSessionStorage.getItem(QUEENA_COUPON_DISMISSED_KEY) !== '1'
-  ){
+  function showCoupon(){
+    if(!overlay)return;
+    queenaLocalStorage.setItem(QUEENA_COUPON_SEEN_KEY,'1');
+    queenaSessionStorage.setItem(QUEENA_COUPON_DISMISSED_KEY,'1');
+    overlay.classList.add('show');
+    overlay.setAttribute('aria-hidden','false');
+  }
+
+  const entry=document.getElementById('qeCouponEntry');
+  if(entry){
+    entry.addEventListener('click',function(){
+      if(hasQueenaCoupon()){alert('已領取滿 $500 折 $30 購物券 ♡');return;}
+      showCoupon();
+    });
+  }
+
+  if(queenaSessionStorage.getItem(QUEENA_COUPON_DISMISSED_KEY)==='1'||hasQueenaCoupon()){
+    queenaLocalStorage.setItem(QUEENA_COUPON_SEEN_KEY,'1');
+  }
+  if(overlay&&!hasQueenaCoupon()&&queenaLocalStorage.getItem(QUEENA_COUPON_SEEN_KEY)!=='1'){
     setTimeout(function(){
-      overlay.classList.add('show');
-      overlay.setAttribute('aria-hidden','false');
+      const home=document.getElementById('queenaHomeEntry');
+      if(!home||getComputedStyle(home).display==='none'||document.documentElement.classList.contains('shared-product-initial')||document.documentElement.classList.contains('shared-product-mode')||document.documentElement.dataset.queenaShare==='1')return;
+      if(document.querySelector('#overlay.show,#productDetailOverlay.show,.qmModal.show'))return;
+      if(!hasQueenaCoupon()&&queenaLocalStorage.getItem(QUEENA_COUPON_SEEN_KEY)!=='1')showCoupon();
     },450);
   }
 }
@@ -5915,6 +5947,7 @@ function createCategoryButton(name){
 // ==============================
 
 function render(){
+  document.documentElement.classList.toggle('qe-desktop-search',!!search.value.trim());
 
   if(queenaProductLoadState === 'loading'){
     if(count) count.textContent = '載入中…';
@@ -6294,7 +6327,7 @@ function renderCartPanel(){
     const oldBox=row.querySelector('.cartSpecBox');
     if(!oldBox)return;
     const box=document.createElement('div');box.className='cartSpecBox qeVariants';
-    box.innerHTML='<div class="cartSpecLabel">規格可複選・各規格分別填數量</div>'+options.map(function(spec,i){
+    box.innerHTML='<div class="cartSpecLabel">規格</div>'+options.map(function(spec,i){
       const checked=Object.prototype.hasOwnProperty.call(selected,spec);
       const amount=parseQueenaPrice_(p.price,spec).amount;
       return '<div class="qeVariantRow" data-variant="'+i+'"><label><input type="checkbox" '+(checked?'checked':'')+'><span>'+escapeHtml(spec)+'<small>單價 '+(amount===null?'待確認':formatQueenaMoney_(amount))+'</small></span></label><div class="qeVariantQty"><button type="button" data-step="-1" aria-label="減少數量">−</button><input type="number" inputmode="numeric" min="1" max="99" step="1" aria-label="'+escapeHtml(spec)+' 數量" value="'+(checked?selected[spec]:1)+'" '+(checked?'':'disabled')+'><button type="button" data-step="1" aria-label="增加數量">＋</button></div></div>';
@@ -6399,7 +6432,7 @@ function renderCartPanelLegacy_(){
           (
             (getProductSpecs(product).length || queenaPriceChoices_(product).length>1)
               ? '<div class="cartSpecBox">' +
-                  '<div class="cartSpecLabel">規格選擇</div>' +
+                  '<div class="cartSpecLabel">規格</div>' +
                   '<div class="cartSpecChoices">' +
                     (queenaPriceChoices_(product).length>1?queenaPriceChoices_(product).map(function(x){return x.label;}):getProductSpecs(product)).map(function(spec){
                       return (
@@ -6440,7 +6473,7 @@ function renderCartPanelLegacy_(){
     const mix=queenaMixRead_(product,item.spec);
     if(mix){
       const box=row.querySelector('.cartSpecBox');
-      box.innerHTML='<div class="cartSpecLabel">組合／價格（每組）</div><div class="cartSpecChoices">'+mix.config.bundles.map(function(b,i){return '<button type="button" class="cartSpecBtn '+(mix.bundle===b?'active':'')+'" data-bundle="'+i+'">'+escapeHtml(b.label)+'</button>';}).join('')+'</div><div class="cartSpecLabel" style="margin-top:14px">每組口味分配</div><div class="mixFlavorGrid">'+mix.config.flavors.map(function(f,i){return '<label>'+escapeHtml(f)+'<input type="number" inputmode="numeric" min="0" step="1" data-flavor="'+i+'" value="'+(mix.counts[f]||0)+'"></label>';}).join('')+'</div><p class="mixCountStatus" aria-live="polite"></p>';
+      box.innerHTML='<div class="cartSpecLabel">組合／價格（每組）</div><div class="cartSpecChoices">'+mix.config.bundles.map(function(b,i){return '<button type="button" class="cartSpecBtn '+(mix.bundle===b?'active':'')+'" data-bundle="'+i+'">'+escapeHtml(b.label)+'</button>';}).join('')+'</div><div class="cartSpecLabel" style="margin-top:14px">規格</div><div class="mixFlavorGrid">'+mix.config.flavors.map(function(f,i){return '<label>'+escapeHtml(f)+'<input type="number" inputmode="numeric" min="0" step="1" data-flavor="'+i+'" value="'+(mix.counts[f]||0)+'"></label>';}).join('')+'</div><p class="mixCountStatus" aria-live="polite"></p>';
       let chosen=mix.bundle,counts=mix.counts;
       function saveMix(){
         item.spec=(chosen?chosen.label:'')+mix.config.flavors.filter(function(f){return counts[f]>0;}).map(function(f){return '｜'+f+'×'+counts[f];}).join('');
@@ -7151,9 +7184,12 @@ if(lineLoginError){
 // ==============================
 
 search.addEventListener('input',function(){
+  closeQueenaCouponWelcome();
+  const firstSearch=!!search.value.trim()&&!document.documentElement.classList.contains('qe-desktop-search');
   activeCategory='全部';
   buildCategories();
   render();
+  if(firstSearch)window.scrollTo({top:0,behavior:'auto'});
 });
 
 
@@ -7475,7 +7511,7 @@ function openProductDetail(productName){
 
   const specsHtml = queenaProductOptions_(product).length
     ? '<div class="productDetailSection">' +
-        '<div class="productDetailSectionTitle">規格／款式</div>' +
+        '<div class="productDetailSectionTitle">規格</div>' +
         '<div class="productDetailText">' +
           mobileEscape(queenaProductOptions_(product).join('｜')) +
         '</div>' +
@@ -7916,6 +7952,8 @@ function mobileFilterResult(){
 function renderMobileAllProducts(){
 
   if(!isMobileQueena()) return;
+  const queryInput=document.getElementById('mSearch');
+  document.documentElement.classList.toggle('qe-mobile-search',!!(queryInput&&queryInput.value.trim()));
 
 
   // 商品 API 尚未完成時，不把空陣列誤判成「沒有商品」。
@@ -8091,9 +8129,12 @@ document.addEventListener('DOMContentLoaded',function(){
 
   if(search){
     search.addEventListener('input',function(){
+      closeQueenaCouponWelcome();
+      const firstSearch=!!search.value.trim()&&!document.documentElement.classList.contains('qe-mobile-search');
       mobileMode = 'all';
       mobileCategory = '全部';
       renderMobileAllProducts();
+      if(firstSearch)window.scrollTo({top:0,behavior:'auto'});
     });
   }
 
@@ -8731,6 +8772,8 @@ function openSharedQueenaProduct(){
 
     // 從首頁重新進入商城，清除先前搜尋，避免殘留篩選。
     ['search','mSearch'].forEach(function(id){var input=document.getElementById(id);if(input)input.value='';});
+    document.documentElement.classList.remove('qe-desktop-search','qe-mobile-search');
+    closeQueenaCouponWelcome();
     pendingTarget = {mode:mode,name:name || ''};
     hideHome();
     scheduleApply();
@@ -9524,7 +9567,7 @@ html.shared-product-mode #queenaHomeEntry{display:none !important;}
     if(!items.length){ alert('請先加入商品');return; }
     if(!products.length){ alert('商品資料尚未完成載入，請稍候再試');return; }
     const missing = items.find(function(i){const p=products.find(function(p){return p.name===i.name;});return !p || (!Number.isSafeInteger(Number(i.qty)) || Number(i.qty)<1 || Number(i.qty)>99 || !queenaValidSpec_(p,i.spec));});
-    if(missing){ alert('請確認「'+missing.name+'」的規格及口味總數');setCheckoutView(false);renderCartPanel();cartItems.scrollIntoView({behavior:'smooth',block:'start'});return; }
+    if(missing){ alert('請確認「'+missing.name+'」的規格與數量');setCheckoutView(false);renderCartPanel();cartItems.scrollIntoView({behavior:'smooth',block:'start'});return; }
     const payload = {items:items,coupon:hasQueenaCoupon(),consent:true};
     payload.promoQuotedSubtotal=items.reduce(function(sum,i){const p=products.find(function(p){return p.name===i.name;});const price=parseQueenaPrice_(p.price,i.spec).amount;return sum+(price===null?0:Math.round(price*i.qty*100)/100);},0);
     payload.promoQuotedSubtotal=Math.round(payload.promoQuotedSubtotal*100)/100;
