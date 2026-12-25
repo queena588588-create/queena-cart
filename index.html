@@ -5586,6 +5586,7 @@ function applyQueenaProducts(data){
 
   products = data.products.map(function(p){return queenaPromoProduct_(p);});
   queenaProductLoadState = 'loaded';
+  window.dispatchEvent(new Event('qeLifeCatalogReady'));
   try{ if(typeof window.queenaRenderHomeHighlights === 'function') window.queenaRenderHomeHighlights(); }catch(e){}
 
   try{ loading.style.display = 'none'; }catch(e){}
@@ -9091,6 +9092,7 @@ html.shared-product-mode #queenaHomeEntry{display:none !important;}
       }else{
         products = data.products.map(function(p){return queenaPromoProduct_(p);});
         queenaProductLoadState = 'loaded';
+        window.dispatchEvent(new Event('qeLifeCatalogReady'));
 
         if(typeof buildCategories === 'function'){
           try{ buildCategories(); }catch(e){}
@@ -9706,7 +9708,83 @@ async function qcAdminCalendar(){
  }catch(err){status.textContent=err.message;if(!adminSession)panel.appendChild(btn('重新登入',adminLogin));}
 }
 
-async function adminList(){if(!adminSession){adminLogin();return;}show('訂單管理');body.replaceChildren();const f=el('form',null,'qmActions'),input=el('input');input.type='search';input.placeholder='搜尋訂單編號、姓名或手機';input.value=adminQuery;input.setAttribute('aria-label','搜尋訂單');const search=el('button','搜尋','qmBtn');search.type='submit';f.append(input,search);f.addEventListener('submit',e=>{e.preventDefault();adminQuery=input.value;adminList();});body.appendChild(f);body.appendChild(btn('月曆管理',qcAdminCalendar,true));body.appendChild(btn('登出',async()=>{try{await api('adminLogout',{session:adminSession});}catch(e){}adminSession='';adminLogin();}));const s=state(body);s.textContent='正在載入訂單…';try{const d=await api('adminList',{session:adminSession,query:adminQuery});s.textContent='共 '+d.matched+' 筆符合，顯示最近 '+d.orders.length+' 筆。';d.orders.forEach(o=>{const card=el('section',null,'qmCard');card.append(el('h3',o.orderId),el('p',date(o.createdAt)+'\n'+o.buyerName+'｜'+o.buyerPhone+'\n'+money(o.total)+'｜'+o.paymentStatus+'｜'+o.shippingStatus,'qmPre'));card.appendChild(btn('編輯訂單',()=>adminEdit(o),true));body.appendChild(card);});}catch(e){s.textContent=e.message;if(/登入/.test(e.message))adminSession='';}}
+// Life proposal editor uses the existing authenticated order-management modal.
+async function qlAdminRequest(op,payload){
+ const res=await fetch('/api/life-proposal/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({op,session:adminSession},payload))});
+ let d;try{d=await res.json();}catch(_){throw Error('生活提案服務尚未更新或暫時無法使用');}
+ if(!res.ok||!d||d.success!==true){if(res.status===401)adminSession='';throw Error(d&&d.message||'生活提案操作失敗');}
+ return d;
+}
+async function qlAdminLife(){
+ if(!adminSession){adminLogin();return;}
+ show('生活提案管理');body.replaceChildren();
+ const panel=el('section',null,'qmCard');body.appendChild(panel);
+ panel.appendChild(btn('← 返回訂單管理',adminList));
+ panel.appendChild(el('p','在試算表新增並開啟文章後，回到此處選文章、上傳封面、勾選同款商品。','qmHint'));
+ const status=state(panel);status.textContent='正在載入文章和商品…';
+ try{
+  const [home,data]=await Promise.all([apiGet('homepage'),apiGet('products')]);
+  if(modal.hidden||title.textContent!=='生活提案管理'||!panel.isConnected)return;
+  if(!Array.isArray(home.homepage)||!Array.isArray(data.products))throw Error('文章或商品資料讀取失敗');
+  const records=home.homepage.map(r=>{
+   if(!/^__qe_home_life_[0-9]+$/.test(String(r.category||'')))return null;
+   const f=String(r.title||'').split('␟');if(f.length!==8||!f[2].trim())return null;
+   try{const u=new URL(f[5]);if(u.protocol!=='https:'||u.username||u.password)return null;return {title:f[2],url:u.href,image:f[4]};}catch(_){return null;}
+  }).filter(Boolean);
+  const articles=records.filter(a=>records.filter(b=>b.url===a.url).length===1);
+  if(!articles.length){status.textContent='目前沒有已開啟且具有唯一 HTTPS 文章連結的生活提案。請先到試算表新增或確認文章連結。';return;}
+  const raw=data.products.map(p=>typeof queenaPromoProduct_==='function'?queenaPromoProduct_(p):p);
+  const catalog=raw.filter(p=>p&&p.identityReady!==false&&/^[A-Za-z0-9_-]{1,80}$/.test(String(p.productId||''))&&raw.filter(q=>String(q.productId||'')===String(p.productId||'')).length===1);
+  const byId=new Map(catalog.map(p=>[String(p.productId),p]));
+  status.textContent='共 '+articles.length+' 篇文章；'+catalog.length+' 項可串聯商品。'+(records.length!==articles.length?' 重複連結的文章請先在試算表修正。':'');
+  const label=el('label','選擇文章');const selectArticle=el('select');label.appendChild(selectArticle);panel.appendChild(label);
+  articles.forEach((a,i)=>{const o=el('option',a.title);o.value=String(i);selectArticle.appendChild(o);});
+  const editor=el('div');panel.appendChild(editor);
+  let seq=0;
+  async function edit(){
+   const ticket=++seq,article=articles[Number(selectArticle.value)];editor.replaceChildren();const msg=state(editor);msg.textContent='讀取選品設定…';
+   try{
+    const result=await qlAdminRequest('read',{url:article.url});
+    if(ticket!==seq||!editor.isConnected||modal.hidden)return;
+    const rec=result.proposal||{},selected=new Set(rec.productIds||[]);let changed,reading=false,fileSeq=0;
+    msg.textContent='';
+    const cover=el('img',null,'qcAdminPreview');cover.alt='文章封面預覽';const defaultCover=rec.coverUrl||article.image||'';try{const u=new URL(defaultCover,location.origin);if(defaultCover&&(u.protocol==='https:'||u.origin===location.origin))cover.src=u.href;}catch(_){}cover.hidden=!cover.getAttribute('src');editor.appendChild(cover);
+    const lab=el('label','上傳／更換封面');const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';lab.appendChild(file);editor.append(lab,el('p','JPG、PNG、WebP，上限 4 MB。上傳後不必更改 GitHub。','qmHint'));
+    const remove=btn('移除自訂封面（恢復試算表封面）',()=>{++fileSeq;changed='';reading=false;file.value='';save.disabled=false;if(article.image){cover.src=article.image;cover.hidden=false;}else{cover.removeAttribute('src');cover.hidden=true;}msg.textContent='請儲存以套用。';});editor.appendChild(remove);
+    const search=el('input');search.type='search';search.placeholder='搜尋商品名稱、分類或永久編號';search.setAttribute('aria-label','搜尋商品');editor.append(el('h3','串聯商品'),search);
+    const chosen=el('div',null,'qlChosen'),results=el('div',null,'qlPicker');editor.append(chosen,results);
+    const save=btn('儲存封面與商品',submit,true);editor.appendChild(save);
+    function refresh(){
+     chosen.replaceChildren(el('p','已選擇 '+selected.size+' 項商品','qmHint'));
+     selected.forEach(id=>{const p=byId.get(id);chosen.appendChild(btn((p?p.name:'未上架或已變更：'+id)+' ×',()=>{selected.delete(id);refresh();}));});
+     results.replaceChildren();
+     const q=search.value.trim().toLowerCase(),matches=catalog.filter(p=>[p.name,p.category,p.productId].join(' ').toLowerCase().includes(q));
+     results.appendChild(el('p','找到 '+matches.length+' 項'+(matches.length>80?'（顯示前 80 項，請縮小搜尋範圍）':''),'qmHint'));
+     matches.slice(0,80).forEach(p=>{const id=String(p.productId),row=el('label',null,'qlOption'),check=el('input');check.type='checkbox';check.checked=selected.has(id);const name=el('span',p.name+' ｜ '+(p.price||'查看詳情'));check.addEventListener('change',()=>{if(check.checked){if(selected.size>=60){check.checked=false;msg.textContent='最多選擇 60 項商品。';return;}selected.add(id);}else selected.delete(id);refresh();});row.append(check,name);results.appendChild(row);});
+    }
+    search.addEventListener('input',refresh);refresh();
+    file.addEventListener('change',()=>{const i=++fileSeq,img=file.files&&file.files[0];if(!img)return;
+      if(!['image/jpeg','image/png','image/webp'].includes(img.type)||img.size>4*1024*1024){file.value='';msg.textContent='請選擇 4 MB 以內的 JPG、PNG 或 WebP。';return;}
+      reading=true;save.disabled=true;const reader=new FileReader();
+      reader.onload=()=>{if(i!==fileSeq)return;changed=String(reader.result);reading=false;save.disabled=false;cover.src=changed;cover.hidden=false;msg.textContent='預覽完成，請按儲存。';};
+      reader.onerror=()=>{if(i!==fileSeq)return;reading=false;save.disabled=false;msg.textContent='圖片讀取失敗，請重新選擇。';};reader.readAsDataURL(img);
+    });
+    async function submit(){
+     if(reading||busy)return;busy=true;save.disabled=true;selectArticle.disabled=true;file.disabled=true;remove.disabled=true;search.disabled=true;results.inert=true;chosen.inert=true;
+     msg.textContent='儲存中…';
+     try{const payload={url:article.url,productIds:[...selected],revision:rec.revision||''};if(changed!==undefined)payload.image=changed;
+       const d=await qlAdminRequest('save',payload);rec.revision=d.proposal.revision;changed=undefined;file.value='';msg.textContent='已儲存，官網重新整理後即可看到；跨裝置可能需要約一分鐘同步。';
+       if(typeof window.queenaRefreshLifeCards==='function')window.queenaRefreshLifeCards();
+     }catch(e){msg.textContent=e.message;if(!adminSession)editor.appendChild(btn('重新登入',adminLogin));}
+     finally{busy=false;save.disabled=false;selectArticle.disabled=false;file.disabled=false;remove.disabled=false;search.disabled=false;results.inert=false;chosen.inert=false;}
+    }
+   }catch(e){if(ticket===seq){msg.textContent=e.message;if(!adminSession)editor.appendChild(btn('重新登入',adminLogin));}}
+  }
+  selectArticle.addEventListener('change',edit);await edit();
+ }catch(e){status.textContent=e.message;}
+}
+
+async function adminList(){if(!adminSession){adminLogin();return;}show('訂單管理');body.replaceChildren();const f=el('form',null,'qmActions'),input=el('input');input.type='search';input.placeholder='搜尋訂單編號、姓名或手機';input.value=adminQuery;input.setAttribute('aria-label','搜尋訂單');const search=el('button','搜尋','qmBtn');search.type='submit';f.append(input,search);f.addEventListener('submit',e=>{e.preventDefault();adminQuery=input.value;adminList();});body.appendChild(f);body.appendChild(btn('月曆管理',qcAdminCalendar,true));body.appendChild(btn('生活提案管理',qlAdminLife,true));body.appendChild(btn('登出',async()=>{try{await api('adminLogout',{session:adminSession});}catch(e){}adminSession='';adminLogin();}));const s=state(body);s.textContent='正在載入訂單…';try{const d=await api('adminList',{session:adminSession,query:adminQuery});s.textContent='共 '+d.matched+' 筆符合，顯示最近 '+d.orders.length+' 筆。';d.orders.forEach(o=>{const card=el('section',null,'qmCard');card.append(el('h3',o.orderId),el('p',date(o.createdAt)+'\n'+o.buyerName+'｜'+o.buyerPhone+'\n'+money(o.total)+'｜'+o.paymentStatus+'｜'+o.shippingStatus,'qmPre'));card.appendChild(btn('編輯訂單',()=>adminEdit(o),true));body.appendChild(card);});}catch(e){s.textContent=e.message;if(/登入/.test(e.message))adminSession='';}}
 function adminEdit(o){currentEdit=o;show('編輯訂單');body.replaceChildren();const top=el('div',null,'qmActions');top.appendChild(btn('← 返回訂單列表',adminList));body.appendChild(top);const f=el('form'),base=el('section',null,'qmCard');base.append(el('h3',o.orderId),el('p','建立時間：'+date(o.createdAt),'qmHint'));base.appendChild(el('h3','訂購人與配送資訊','qmSectionTitle'));if(o.shipments&&o.shipments.length){o.shipments.forEach(function(g){addMoney(base,g.method+'運費',g.fee);});const freightDiscount=queenaShippingDiscount_(o.shipments);if(freightDiscount)addMoney(base,'優惠折抵超商運費',-freightDiscount);addMoney(base,'訂單總額（含運）',o.total,'qmTotal');}const grid=el('div',null,'qmGrid');base.appendChild(grid);
  ['buyerName','buyerPhone','receiver','phone'].forEach((k,i)=>{const input=field(grid,['訂購人姓名','訂購人手機','收件人姓名','收件人手機'][i],k,o[k],i%2?'tel':'text');input.required=true;if(i%2)input.pattern='09[0-9]{8}';});
  const shipping=select(grid,'配送方式','shipping',o.shipping,['宅配','7-11','全家','分開配送－7-11','分開配送－全家']),payment=select(grid,'付款方式','paymentMethod',o.paymentMethod,['銀行轉帳','LINE Pay','貨到付款']);field(grid,'宅配地址','address',o.address);field(grid,'超商縣市／區','storeArea',o.storeArea);field(grid,'超商門市名稱','storeName',o.storeName);field(grid,'物流單號','tracking',o.tracking);f.appendChild(base);
@@ -9741,7 +9819,7 @@ if(new URLSearchParams(location.search).get('manage')==='orders'&&!new URLSearch
    if(!data||!Array.isArray(data.products)||!data.products.length)throw new Error('商品資料尚未讀取完成');
    data.products=data.products.map(function(p){return queenaPromoProduct_(p);});
    const changed=JSON.stringify(products)!==JSON.stringify(data.products);
-   if(changed){products=data.products;queenaProductLoadState='loaded';
+   if(changed){products=data.products;queenaProductLoadState='loaded';window.dispatchEvent(new Event('qeLifeCatalogReady'));
     [buildCategories,renderFeatured,render].forEach(function(fn){try{fn();}catch(e){}});
     try{if(typeof renderMobileApp==='function')renderMobileApp();}catch(e){}
     try{if(typeof window.queenaRenderHomeHighlights==='function')window.queenaRenderHomeHighlights();}catch(e){}
@@ -10113,6 +10191,23 @@ window.qcRefreshCalendar();
 
 
 <style id="qe-life-style">
+#queenaHomeEntry .qe-life-related[hidden]{display:none!important}
+#queenaHomeEntry .qe-life-related{margin-top:10px;min-width:0}
+#queenaHomeEntry .qe-life-related summary{cursor:pointer;list-style:none;display:block;width:fit-content}
+#queenaHomeEntry .qe-life-goods{display:grid;gap:8px;margin-top:8px}
+#queenaHomeEntry .qe-life-good{display:flex;gap:9px;align-items:center;color:inherit;text-decoration:none;border:1px solid #efdfdc;border-radius:10px;padding:8px;background:white;min-width:0}
+#queenaHomeEntry .qe-life-good img{width:58px;height:58px;min-height:0;object-fit:cover;border-radius:6px;aspect-ratio:1;flex:none}
+#queenaHomeEntry .qe-life-good div{min-width:0;overflow-wrap:anywhere;font-size:.85rem}
+#queenaHomeEntry .qe-life-good strong,#queenaHomeEntry .qe-life-good span{display:block}
+#queenaHomeEntry .qe-life-good span{color:#a14e68;font-size:.79rem;margin-top:4px}
+#qmModal .qlPicker{max-height:320px;overflow:auto;border:1px solid #eadbd4;border-radius:12px;padding:8px;margin:8px 0}
+#qmModal .qlOption{display:flex;align-items:center;gap:9px;padding:8px 4px;border-bottom:1px solid #eee;cursor:pointer}
+#qmModal .qlOption input{width:20px;min-width:20px;height:20px;min-height:20px;margin:0;flex:none}
+#qmModal .qlOption span{overflow-wrap:anywhere}
+#qmModal .qlChosen{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#qmModal .qlChosen p{width:100%;margin:0}
+#qmModal .qlChosen .qmBtn{width:auto;min-height:36px;font-size:12px;padding:6px 10px;overflow-wrap:anywhere}
+
 #queenaHomeEntry #qeLifeMore[hidden],#queenaHomeEntry #qeLifeProductsHead[hidden]{display:none!important}
 #queenaHomeEntry #qeLifeProductsHead:not([hidden]){margin-top:22px}
 #queenaHomeEntry .qe-life-visual{position:relative;min-height:132px;background:#f4e8e3;display:flex;align-items:stretch;overflow:hidden}
@@ -10218,6 +10313,45 @@ window.qcRefreshCalendar();
   }
   function createLifeNode(tag,cls,value){var el=document.createElement(tag);if(cls)el.className=cls;if(value)el.textContent=value;return el;}
   function lifeAnchor(url,label){var el=createLifeNode('a','mh-btn mh-btn-ghost qe-life-link',label);el.href=url;el.target='_blank';el.rel='noopener noreferrer';return el;}
+  // Resolve only current catalog entries with unique permanent IDs.
+  function lifeProductRows(ids){
+    if(typeof queenaProductLoadState==='undefined'||queenaProductLoadState!=='loaded'||!Array.isArray(products))return [];
+    return ids.map(function(id){var m=products.filter(function(p){return p.identityReady!==false&&String(p.productId||'')===id;});return m.length===1?m[0]:null;}).filter(Boolean);
+  }
+  function lifePaintGoods(panel,ids){
+    var wasOpen=panel.open;panel.replaceChildren();panel.open=wasOpen;
+    var rows=lifeProductRows(ids);panel.hidden=!rows.length;
+    if(!rows.length)return;
+    panel.appendChild(createLifeNode('summary','mh-btn mh-btn-ghost','美媽同款好物（'+rows.length+'）'));
+    var list=createLifeNode('div','qe-life-goods');rows.forEach(function(p){
+      var a=createLifeNode('a','qe-life-good');a.href='/p/'+encodeURIComponent(String(p.productId));a.target='_blank';a.rel='noopener noreferrer';
+      var src=imageUrl(p.photo||p.image);if(src){var img=createLifeNode('img');img.src=src;img.alt=p.name||'';img.loading='lazy';img.addEventListener('error',function(){img.remove();},{once:true});a.appendChild(img);}
+      var info=createLifeNode('div');info.appendChild(createLifeNode('strong','',p.name||''));info.appendChild(createLifeNode('span','',p.price||'查看詳情'));a.appendChild(info);list.appendChild(a);
+    });panel.appendChild(list);
+  }
+  function lifeApplyCover(visual,fallback,src,title){
+    var safe=imageUrl(src);if(!safe)return;
+    var img=createLifeNode('img');img.alt=title;img.loading='eager';
+    img.addEventListener('load',function(){if(visual.isConnected)visual.replaceChildren(img);},{once:true});
+    img.addEventListener('error',function(){if(!visual.children.length)visual.appendChild(fallback);},{once:true});
+    img.src=safe;
+  }
+  async function lifeLoadExtras(item,card,visual,fallback,body){
+    var url=safeLink(item.url);if(!url)return;
+    var panel=createLifeNode('details','qe-life-related');panel.hidden=true;body.appendChild(panel);
+    try{
+      var res=await fetch('/api/life-proposal?'+new URLSearchParams({url:url}),{cache:'no-store'});
+      if(!res.ok)return;var data=await res.json();if(!card.isConnected||!data.success||!data.proposal)return;
+      var rec=data.proposal;var ids=Array.isArray(rec.productIds)?rec.productIds.filter(function(id){return typeof id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(id);}):[];
+      if(rec.coverUrl)lifeApplyCover(visual,fallback,rec.coverUrl,item.title);
+      panel.dataset.qlIds=JSON.stringify(ids);lifePaintGoods(panel,ids);
+    }catch(_){/* Existing sheet cover and links remain usable on service failure. */}
+  }
+  window.queenaRefreshLifeCards=function(){if(has('life_ready'))renderLifeCards();};
+  window.addEventListener('qeLifeCatalogReady',function(){
+    root.querySelectorAll('.qe-life-related[data-ql-ids]').forEach(function(panel){try{lifePaintGoods(panel,JSON.parse(panel.dataset.qlIds));}catch(_){}});
+  });
+
   function renderLifeCards(){
     var grid=select('#qeLifeCards'),more=select('#qeLifeMore');if(!grid||!more)return;
     var list=lifeEntries(),shown=lifeExpanded?list:list.slice(0,3);
@@ -10243,7 +10377,7 @@ window.qcRefreshCalendar();
         links.appendChild(button);
       }
       if(links.children.length)body.appendChild(links);
-      card.appendChild(body);grid.appendChild(card);
+      card.appendChild(body);grid.appendChild(card);lifeLoadExtras(item,card,visual,fallback,body);
     });
     more.hidden=list.length<=3;more.textContent=lifeExpanded?'收合生活提案 ↑':'查看所有生活提案 →';more.setAttribute('aria-expanded',String(lifeExpanded));
   }
