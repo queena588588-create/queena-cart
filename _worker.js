@@ -1238,6 +1238,67 @@ async function qcHandle(request, env, pathname) {
 
 // ===== End QUEENA monthly calendar =====
 
+// ===== QUEENA life proposal covers and product selections =====
+// Separate KV keys; reuse the existing calendar binding and server-side admin session.
+const QL_PREFIX = 'life-proposal-v1:';
+function qlCanonicalUrl(value) {
+  try {
+    if (typeof value !== 'string' || value.length > 1600) return '';
+    const u = new URL(value);
+    return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';
+  } catch (_) { return ''; }
+}
+async function qlKey(value) {
+  const url = qlCanonicalUrl(value);
+  if (!url) return '';
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(url));
+  return Array.from(new Uint8Array(bytes), b=>b.toString(16).padStart(2,'0')).join('');
+}
+function qlPublic(record,key) {
+  return record ? {productIds:record.productIds||[],coverUrl:record.image?'/api/life-proposal/image?key='+key+'&v='+encodeURIComponent(record.revision):'',revision:record.revision} : null;
+}
+async function qlHandle(request,env,pathname) {
+  const store=env.QUEENA_CALENDAR;
+  const url=new URL(request.url);
+  if(pathname==='/api/life-proposal'||pathname==='/api/life-proposal/image'){
+    if(request.method!=='GET')return qcError('Method not allowed',405);
+    if(pathname==='/api/life-proposal'){
+      const key=await qlKey(url.searchParams.get('url'));
+      if(!key)return qcError('文章連結格式錯誤',400);
+      if(!store)return jsonResponse({success:true,proposal:null});
+      const record=await store.get(QL_PREFIX+key,'json');
+      return jsonResponse({success:true,proposal:qlPublic(record,key)});
+    }
+    const key=url.searchParams.get('key')||'';
+    if(!store||!/^[a-f0-9]{64}$/.test(key))return qcError('找不到封面',404);
+    const record=await store.get(QL_PREFIX+key,'json'),decoded=record&&qcSafeImage(record.image);
+    if(!decoded)return qcError('找不到封面',404);
+    return new Response(decoded.bytes,{headers:{'content-type':decoded.type,'cache-control':'no-store','x-content-type-options':'nosniff'}});
+  }
+  if(request.method!=='POST')return qcError('Method not allowed',405);
+  const origin=request.headers.get('origin');
+  if(origin&&origin!==url.origin)return qcError('來源不符',403);
+  if(!store)return qcError('找不到既有 QUEENA_CALENDAR KV 綁定',503);
+  if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return qcError('資料格式錯誤',400);
+  const data=await qcReadBounded(request);
+  if(!data||typeof data!=='object')return qcError('資料格式錯誤或圖片過大',400);
+  if(!await qcAuthorized(request,data.session))return qcError('管理者登入已失效，請重新登入',401);
+  const key=await qlKey(data.url);
+  if(!key)return qcError('請選擇有效 HTTPS 文章連結',400);
+  const prev=await store.get(QL_PREFIX+key,'json');
+  if(data.op==='read')return jsonResponse({success:true,proposal:qlPublic(prev,key)});
+  if(data.op!=='save')return qcError('無效操作',400);
+  if((data.revision||'')!==(prev&&prev.revision||''))return qcError('設定已更新，請重新開啟文章後再儲存',409);
+  if(!Array.isArray(data.productIds)||data.productIds.length>60||data.productIds.some(id=>typeof id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(id)))return qcError('商品編號格式有誤，最多選擇 60 項商品',400);
+  const nextImage=data.image===undefined?(prev&&prev.image||''):data.image;
+  if(typeof nextImage!=='string'||(nextImage&&!qcSafeImage(nextImage)))return qcError('封面僅接受有效 JPG、PNG、WebP，且不超過 4 MB',400);
+  const record={productIds:[...new Set(data.productIds)],image:nextImage,revision:crypto.randomUUID()};
+  await store.put(QL_PREFIX+key,JSON.stringify(record));
+  return jsonResponse({success:true,proposal:qlPublic(record,key)});
+}
+// ===== End QUEENA life proposal =====
+
+
 export default {
 
   async fetch(
@@ -1279,6 +1340,10 @@ export default {
           env,
           url.pathname
         );
+      }
+
+      if (['/api/life-proposal','/api/life-proposal/image','/api/life-proposal/admin'].includes(url.pathname)) {
+        return await qlHandle(request,env,url.pathname);
       }
 
       /* =========================
