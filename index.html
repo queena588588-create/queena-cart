@@ -4534,7 +4534,7 @@ html[data-queena-share="1"] #queenaHomeEntry{
       <span><b>QUEENA</b><small>SELECT</small></span>
     </a>
     <nav class="mh-main" aria-label="主要分類">
-      <a href="#mh-hot">本週熱門</a><a href="#mh-picks">私心推薦</a><a href="#mh-cats">商品分類</a><a href="#mh-consult">專屬諮詢</a><a href="#mh-about">關於 Queena</a>
+      <a href="#mh-hot">本週熱門</a><a href="#mh-picks">美媽生活提案</a><a href="#mh-cats">商品分類</a><a href="#mh-consult">專屬諮詢</a><a href="#mh-about">關於 Queena</a>
     </nav>
     <div class="mh-head-actions">
       <button class="mh-search" type="button" data-mh-action="search" aria-label="搜尋好物">🔍<span class="mh-search-label"> 搜尋好物</span></button>
@@ -4549,14 +4549,14 @@ html[data-queena-share="1"] #queenaHomeEntry{
     <div class="mh-wrap">
       <div class="mh-hero-in">
         <div>
-          <span class="mh-eyebrow">👑 Queena｜懶人變美・聰明選物</span>
+          <span class="mh-eyebrow">👑 Queena｜妳的生活好物指南</span>
           <h1>職業雙寶媽 × <em>聰明選物</em></h1>
-          <p class="mh-sub">把忙碌日常過得更簡單、更有質感。<br>從懶人保養到生活好物，和 Queena 一起發現值得帶回家的小美好。</p>
+          <p class="mh-sub">生活很忙，也別忘了好好愛自己。<br>從變美、健康到居家日常，精選值得入手的商品，讓妳買得聰明、用得開心。</p>
           <div class="mh-hero-cta">
             <a class="mh-btn mh-btn-rose" href="#mh-hot">立即逛逛 ↓</a>
             <a class="mh-btn mh-btn-line" href="https://line.me/R/ti/p/%40753hvrac" target="_blank" rel="noopener">💬 LINE 諮詢</a>
           </div>
-          <p class="mh-standard">用心選物・真心分享・安心購物</p>
+          <p class="mh-standard">品質把關・真心推薦・貼心服務</p>
         </div>
         <div class="mh-hero-media">
           <div class="mh-arch">
@@ -4589,9 +4589,9 @@ html[data-queena-share="1"] #queenaHomeEntry{
   <!-- 04 私心推薦 -->
   <section id="mh-picks" class="mh-wrap">
     <div class="mh-sec-head">
-      <div><h2>Queena 私心推薦</h2><p>從日常愛用到近期發現，分享讓生活更美好、更輕鬆的小好物。</p></div>
-    <button class="mh-more mh-text-button qeHotspot" type="button" data-qe-mode="pick">查看所有私心推薦 →</button></div>
-    <div class="mh-picks">
+      <div><h2>美媽生活提案</h2><p>從變美到日常，分享讓生活更有質感的靈感與好物。</p></div>
+    <button class="mh-more mh-text-button" type="button" id="qeLifeMore" aria-expanded="false" aria-controls="qeLifeCards" hidden>查看所有生活提案 →</button></div>
+    <div class="mh-picks" id="qeLifeCards">
       <article class="mh-pick">
         <img src="/queena-home-theme-1.jpg" alt="晨間咖啡與膠原情境圖" loading="lazy">
         <div class="mh-bd"><span class="mh-who">QUEENA 的早晨</span><h3>晨間膠原＋咖啡儀式</h3>
@@ -4611,7 +4611,7 @@ html[data-queena-share="1"] #queenaHomeEntry{
           <p class="mh-quote">「把孩子的小日常，也過得可愛一點。」</p><button class="mh-btn mh-btn-ghost mh-pick-link qeHotspot" type="button" data-qe-mode="cat" data-qe-name="兒童用品專區">探索相關好物 →</button></div>
       </article>
     </div>
-  <div id="qePickTrack" class="mh-grid mh-pick-products"></div></section>
+  <div id="qeLifeProductsHead" class="mh-sec-head" hidden><div><h2>私心推薦商品</h2></div><button class="mh-more mh-text-button qeHotspot" type="button" data-qe-mode="pick">查看所有私心推薦商品 →</button></div><div id="qePickTrack" class="mh-grid mh-pick-products"></div></section>
 
   <!-- 05 商品分類 -->
   <section id="mh-cats" class="mh-wrap">
@@ -4648,12 +4648,12 @@ html[data-queena-share="1"] #queenaHomeEntry{
   <!-- 07 買家心得 -->
   <!-- 08 關於 Queena -->
   <section id="mh-about" class="mh-wrap">
-    <div class="mh-sec-head"><div><h2>關於 Queena</h2><p>一個雙寶媽的生活選物所，分享忙碌生活裡的小美好。</p></div></div>
+    <div class="mh-sec-head"><div><h2>關於 Queena</h2><p>因為喜歡，所以分享。</p></div></div>
     <div class="mh-about">
       <div class="mh-portrait"><img src="/queena-home-avatar.jpg" alt="Queena 皇冠購物車頭像"></div>
       <div>
         <h3>嗨，我是 Queena 👑</h3>
-        <p>我是職業雙寶媽，愛研究保養、生活好物，也喜歡把新發現分享給身邊的朋友。從日常的每個小細節出發，一點一點打造這間選物小店，陪妳懶人變美、聰明選物，把生活過成自己喜歡的樣子。</p>
+        <p>從單純分享自己的購物心得，到擁有這間專屬小店，我享受的不只是購物，更是發現好東西、與身邊朋友交流的快樂。<br><br>希望每一次推薦，都能為妳的生活帶來一點驚喜，讓平凡的日子多一點幸福感。</p>
       <button type="button" class="mh-btn" style="border:1px solid var(--line);background:#fff;color:var(--muted);margin-top:10px" id="mhReadAbout" data-svc="關於我|嗨，我是 Queena ♡
 二寶媽，也是一位職業媽媽，每天在工作、家庭與生活之間切換。
 比起追求「什麼都買」，我更喜歡尋找適合日常、用起來順手，也會想回購的好物。
@@ -4664,10 +4664,10 @@ QUEENA SELECT 分享的是我從生活需求出發，仔細了解、用心挑選
 • 依需求分享：每個人的需求都不同。如果不確定商品規格或不知道怎麼選，歡迎透過 [LINE 官方客服] 詢問，我會依你的需求提供商品資訊。
 把值得分享的好物，慢慢放進 QUEENA SELECT。♡" data-qe-info="about">品牌介紹 ›</button>
         <div class="mh-rules">
-          <div class="mh-rule">用心挑選，兼顧實用與品質</div>
-          <div class="mh-rule">從生活需求出發，分享更多好選擇</div>
-          <div class="mh-rule">商品資訊透明，購物更簡單</div>
-          <div class="mh-rule">貼心服務，讓每一次購物都安心</div>
+          <div class="mh-rule">重視品質與實用性</div>
+          <div class="mh-rule">從真實需求出發</div>
+          <div class="mh-rule">商品價格與規格透明</div>
+          <div class="mh-rule">用心對待每一份信任</div>
         </div>
       </div>
     </div>
@@ -8824,7 +8824,7 @@ function openSharedQueenaProduct(){
     renderHomeTrack('qeThisWeekTrack',hot,'目前還沒有本週熱門商品');
     var hotNames=new Set(hot.map(function(p){return p.name;}));
     renderHomeTrack('qePickTrack',products.filter(function(p){return !!p.pick&&!hotNames.has(p.name);}).slice(0,4),'');
-    var pickTrack=document.getElementById('qePickTrack');if(pickTrack&&!pickTrack.querySelector('.mh-card'))pickTrack.innerHTML='';
+    var pickTrack=document.getElementById('qePickTrack');if(pickTrack&&!pickTrack.querySelector('.mh-card'))pickTrack.innerHTML='';var pickHead=document.getElementById('qeLifeProductsHead');if(pickHead)pickHead.hidden=!(pickTrack&&pickTrack.querySelector('.mh-card'));
     if(typeof window.queenaApplyConfiguredConsultPhoto==='function'){window.queenaApplyConfiguredConsultPhoto();}else{var consult=products.find(function(p){return /平泰秀|仙女霜/.test(p.name||'')&&p.photo;});
     var image=document.getElementById('mhConsultPhoto');if(consult&&image){image.src=consult.photo;image.alt=consult.name;}}
     mhFilter();
@@ -10111,6 +10111,18 @@ window.qcRefreshCalendar();
 @media(max-width:1199px){#queenaHomeEntry .mh-search-label{display:none}}
 </style>
 
+
+<style id="qe-life-style">
+#queenaHomeEntry #qeLifeMore[hidden],#queenaHomeEntry #qeLifeProductsHead[hidden]{display:none!important}
+#queenaHomeEntry #qeLifeProductsHead:not([hidden]){margin-top:22px}
+#queenaHomeEntry .qe-life-visual{position:relative;min-height:132px;background:#f4e8e3;display:flex;align-items:stretch;overflow:hidden}
+#queenaHomeEntry .qe-life-visual img{width:100%;height:100%;object-fit:cover;min-height:132px}
+#queenaHomeEntry .qe-life-placeholder{min-height:132px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#8d6268;background:linear-gradient(145deg,#f7e2e6,#fdf4e5);font-size:.88rem;font-weight:700;width:100%}
+#queenaHomeEntry .qe-life-desc{white-space:pre-line;overflow-wrap:anywhere}
+#queenaHomeEntry .qe-life-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+#queenaHomeEntry .qe-life-actions .mh-btn{font-size:.82rem;min-height:36px;padding:6px 12px;margin-top:0;text-align:center;white-space:normal}
+@media(min-width:900px){#queenaHomeEntry .qe-life-visual{aspect-ratio:16/10}#queenaHomeEntry .qe-life-visual img{aspect-ratio:auto}}
+</style>
 <script id="qe-home-settings">
 (function(){
   'use strict';
@@ -10143,6 +10155,7 @@ window.qcRefreshCalendar();
       var parts=cfg.hero_title.split('×');h.textContent='';
       if(parts.length>1){h.appendChild(document.createTextNode(parts.shift().trim()+' × '));var em=document.createElement('em');em.textContent=parts.join('×').trim();h.appendChild(em);}else{h.textContent=cfg.hero_title;}
     }
+    setText(select('.mh-hero .mh-eyebrow'),'hero_eyebrow');
     setText(select('.mh-hero .mh-sub'),'hero_sub');
     setText(select('.mh-hero .mh-standard'),'hero_standard');
     showSection('mh-consult','consult_visible');
@@ -10182,6 +10195,7 @@ window.qcRefreshCalendar();
         link.style.display=queenaCatalogCategoryNames_(products,[]).includes(link.getAttribute('data-qe-name'))?'':'none';
       }
     });
+    if(has('life_ready')){renderLifeCards();}
     if(typeof queenaProductLoadState!=='undefined'&&queenaProductLoadState==='loaded'){
       try{if(typeof window.queenaRenderHomeHighlights==='function')window.queenaRenderHomeHighlights();}catch(e){console.warn('首頁熱門商品更新失敗。',e);}
       if(!document.documentElement.classList.contains('shared-product-mode')&&!document.documentElement.classList.contains('shared-product-initial')){
@@ -10191,6 +10205,50 @@ window.qcRefreshCalendar();
       }
     }
   }
+
+  var lifeExpanded=false;
+  function safeLink(value){try{if(!String(value||'').trim())return '';var u=new URL(value,location.origin);return u.protocol==='https:'||(u.origin===location.origin&&u.protocol==='http:')?u.href:'';}catch(e){return '';}}
+  function lifeEntries(){
+    return Object.keys(cfg).filter(function(k){return /^life_[0-9]+$/.test(k);}).map(function(k){
+      var f=cfg[k].split('␟');
+      if(f.length!==8||!f[2].trim())return null;
+      var n=Number(f[0]);
+      return {order:f[0].trim()&&Number.isFinite(n)?n:999999,id:Number(k.slice(5)),tag:f[1],title:f[2],desc:f[3],image:f[4],url:f[5],category:f[6],product:f[7]};
+    }).filter(Boolean).sort(function(a,b){return a.order-b.order||a.id-b.id;});
+  }
+  function createLifeNode(tag,cls,value){var el=document.createElement(tag);if(cls)el.className=cls;if(value)el.textContent=value;return el;}
+  function lifeAnchor(url,label){var el=createLifeNode('a','mh-btn mh-btn-ghost qe-life-link',label);el.href=url;el.target='_blank';el.rel='noopener noreferrer';return el;}
+  function renderLifeCards(){
+    var grid=select('#qeLifeCards'),more=select('#qeLifeMore');if(!grid||!more)return;
+    var list=lifeEntries(),shown=lifeExpanded?list:list.slice(0,3);
+    grid.replaceChildren();
+    shown.forEach(function(item){
+      var card=createLifeNode('article','mh-pick qe-life-card');
+      var visual=createLifeNode('div','qe-life-visual');
+      var fallback=createLifeNode('div','qe-life-placeholder',item.tag||'美媽生活提案');
+      var src=imageUrl(item.image);
+      if(src){var img=createLifeNode('img');img.alt=item.title;img.loading='lazy';img.addEventListener('error',function(){img.remove();visual.appendChild(fallback);},{once:true});img.src=src;visual.appendChild(img);}
+      else{visual.appendChild(fallback);}
+      card.appendChild(visual);
+      var body=createLifeNode('div','mh-bd');
+      if(item.tag)body.appendChild(createLifeNode('span','mh-who',item.tag));
+      body.appendChild(createLifeNode('h3','',item.title));
+      if(item.desc)body.appendChild(createLifeNode('p','qe-life-desc',item.desc));
+      var links=createLifeNode('div','qe-life-actions');
+      var articleUrl=safeLink(item.url);if(articleUrl)links.appendChild(lifeAnchor(articleUrl,'閱讀生活提案 →'));
+      var productUrl=safeLink(item.product);if(productUrl){links.appendChild(lifeAnchor(productUrl,'查看相關商品 →'));}
+      else if(item.category.trim()){
+        var button=createLifeNode('button','mh-btn mh-btn-ghost mh-pick-link qeHotspot','探索相關好物 →');button.type='button';button.setAttribute('data-qe-mode','cat');button.setAttribute('data-qe-name',item.category.trim());
+        if(typeof queenaProductLoadState!=='undefined'&&queenaProductLoadState==='loaded'&&typeof queenaCatalogCategoryNames_==='function')button.style.display=queenaCatalogCategoryNames_(products,[]).includes(item.category.trim())?'':'none';
+        links.appendChild(button);
+      }
+      if(links.children.length)body.appendChild(links);
+      card.appendChild(body);grid.appendChild(card);
+    });
+    more.hidden=list.length<=3;more.textContent=lifeExpanded?'收合生活提案 ↑':'查看所有生活提案 →';more.setAttribute('aria-expanded',String(lifeExpanded));
+  }
+  var lifeMore=select('#qeLifeMore');
+  if(lifeMore)lifeMore.addEventListener('click',function(){lifeExpanded=!lifeExpanded;renderLifeCards();});
   function init(){
     if(typeof apiGet!=='function')return;
     apiGet('homepage').then(function(data){
