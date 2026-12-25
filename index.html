@@ -4590,7 +4590,7 @@ html[data-queena-share="1"] #queenaHomeEntry{
   <section id="mh-picks" class="mh-wrap">
     <div class="mh-sec-head">
       <div><h2>美媽生活提案</h2><p>從變美到日常，分享讓生活更有質感的靈感與好物。</p></div>
-    <button class="mh-more mh-text-button" type="button" id="qeLifeMore" aria-expanded="false" aria-controls="qeLifeCards" hidden>查看所有生活提案 →</button></div>
+    <button class="mh-more mh-text-button" type="button" id="qeLifeMore" aria-controls="qnbApp">查看所有生活提案 →</button></div>
     <div class="mh-picks" id="qeLifeCards">
       <article class="mh-pick">
         <img src="/queena-home-theme-1.jpg" alt="晨間咖啡與膠原情境圖" loading="lazy">
@@ -9923,7 +9923,7 @@ if(new URLSearchParams(location.search).get('manage')==='orders'&&!new URLSearch
 'use strict';
 const ENDPOINT='https://script.google.com/macros/s/AKfycbz3cGUC6hsUJfhKJJ-kCznEaYtwiBKcTPpBO-EK40ZB7q0cp4sHjhUye-zN4p1bcQ8s/exec';
 let notes=[],loaded=false,loading=null,category='全部',lastFocus=null,oldOverflow='',opened=false;
-const app=document.createElement('section');app.id='qnbApp';app.hidden=true;app.setAttribute('aria-label','Queena 開箱筆記');
+const app=document.createElement('section');app.id='qnbApp';app.hidden=true;app.setAttribute('aria-label','美媽生活提案');
 const nav=makeNav(true),wrap=el('div',null,'qnbWrap');app.append(nav,wrap);document.body.appendChild(app);
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==null&&text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
 function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;}
@@ -9934,15 +9934,104 @@ function link(text,url,cls){const a=el('a',text,cls);a.href=url;return a;}
 function noteHref(id){const u=new URL('/',location.href);u.hash='notebook/'+encodeURIComponent(id);return u.href;}
 function browse(){close();const u=new URL(location.href);if(u.pathname!=='/'||u.searchParams.has('product')){location.assign('/');return;}const entry=document.querySelector('#queenaHomeEntry [data-qe-mode="all"]');if(entry)entry.click();else{const home=document.getElementById('queenaHomeEntry');if(home)home.style.display='none';}}
 function cart(){close();const home=document.getElementById('queenaHomeEntry');if(home)home.style.display='none';const b=document.getElementById('viewCart');if(b)b.click();}
-function makeNav(active){const n=el('nav',null,'qnbNav');n.setAttribute('aria-label','主要分頁');n.append(button('逛商品',browse));const b=button('👑 開箱筆記',function(){go('');});if(active)b.setAttribute('aria-current','page');n.appendChild(b);return n;}
+function makeNav(active){const n=el('nav',null,'qnbNav');n.setAttribute('aria-label','主要分頁');n.append(button('逛商品',browse));const b=button('👑 美媽生活提案',function(){go('');});if(active)b.setAttribute('aria-current','page');n.appendChild(b);return n;}
 function close(){if(!opened)return;app.hidden=true;document.body.style.overflow=oldOverflow;opened=false;if(location.hash.indexOf('#notebook')===0)history.replaceState(null,'',location.pathname+location.search);if(lastFocus&&lastFocus.isConnected)lastFocus.focus();}
 function go(id){const h='#notebook'+(id?'/'+encodeURIComponent(id):'');if(location.hash!==h)history.pushState(null,'',h);open(id);}
+window.queenaOpenLifeList=function(){category='全部';go('');};
 function showState(text,retry){wrap.replaceChildren();const box=el('div',text,'qnbState');box.setAttribute('role','status');if(retry){box.append(el('br'));box.append(button('重新載入',function(){loaded=false;open(currentId());},'qnbButton'));}wrap.appendChild(box);}
 function currentId(){const m=location.hash.match(/^#notebook(?:\/(.*))?$/);if(!m)return '';try{return decodeURIComponent(m[1]||'');}catch(e){return '';}}
 function load(){if(loaded)return Promise.resolve();if(loading)return loading;loading=new Promise(function(resolve,reject){const cb='qnbCallback_'+Date.now()+'_'+Math.random().toString(36).slice(2),script=document.createElement('script');let done=false;const timer=setTimeout(function(){finish(new Error('讀取筆記等待逾時，請重新載入。'));},25000);function finish(err,data){if(done)return;done=true;clearTimeout(timer);script.remove();window[cb]=function(){};setTimeout(function(){delete window[cb];},30000);if(err){reject(err);return;}notes=data.notes.filter(function(n){return n&&n.id&&n.title;});loaded=true;resolve();}window[cb]=function(data){if(!data||data.success!==true||!Array.isArray(data.notes)){finish(new Error(data&&data.message||'筆記資料格式不正確，請確認 GAS 已更新部署。'));return;}finish(null,data);};script.onerror=function(){finish(new Error('筆記暫時連不上，請稍後重試。'));};script.src=ENDPOINT+'?api=notebook&callback='+cb+'&_cb='+Date.now();document.head.appendChild(script);}).finally(function(){loading=null;});return loading;}
-async function open(id){if(!opened){lastFocus=document.activeElement;oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';opened=true;}app.hidden=false;showState('正在載入筆記…');try{await load();if(app.hidden)return;const target=currentId();if(target)article(target);else list();}catch(e){if(!app.hidden)showState(e.message,true);}}
+async function open(id){
+ if(!opened){lastFocus=document.activeElement;oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';opened=true;}
+ app.hidden=false;showState('正在載入生活提案…');
+ const targetAtStart=currentId();
+ if(targetAtStart){try{await load();if(!app.hidden&&currentId()===targetAtStart)article(targetAtStart);}catch(e){if(!app.hidden&&currentId()===targetAtStart)showState(e.message,true);}return;}
+ const result=await Promise.allSettled([load(),loadLife()]);
+ if(app.hidden||currentId())return;
+ noteIssue=result[0].status==='rejected'?'筆記載入失敗':'';lifeIssue=result[1].status==='rejected'?'生活提案載入失敗':'';
+ list();
+}
 function resetScroll(){app.scrollTop=0;const heading=wrap.querySelector('h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}
-function list(){wrap.replaceChildren();const header=el('header',null,'qnbHeading');header.append(el('h1','👑 Queena 開箱筆記'),el('p','幫你避雷的實測紀錄'));wrap.appendChild(header);const filters=el('div',null,'qnbFilters');filters.setAttribute('aria-label','筆記分類');const preferred=['保養日常','生活好物','美食分享','營養補給'];const extras=notes.map(function(n){return n.category||'其他';}).filter(function(c){return preferred.indexOf(c)<0;});const cats=['全部'].concat(preferred,Array.from(new Set(extras)));if(cats.indexOf(category)<0)category='全部';cats.forEach(function(c){const b=button(c,function(){category=c;list();},'');b.setAttribute('aria-pressed',String(category===c));filters.appendChild(b);});wrap.appendChild(filters);const items=notes.filter(function(n){return category==='全部'||(n.category||'其他')===category;});if(!items.length){const s=el('p',notes.length?'這個分類還沒有筆記，先看看其他分享吧 ♡':'筆記準備中，之後在這裡分享我的使用日常 ♡','qnbState');s.setAttribute('role','status');wrap.appendChild(s);}else{const grid=el('div',null,'qnbGrid');items.forEach(function(n){const card=el('article',null,'qnbCard'),cover=link('',noteHref(n.id),'qnbCover');cover.setAttribute('aria-label','閱讀：'+n.title);const img=photo(n.cover||(n.photos||[])[0],n.title);cover.appendChild(img||el('span','👑 懶人筆記','qnbPlaceholder'));if(safeUrl(n.video)){const play=el('span','▶','qnbPlay');play.setAttribute('aria-hidden','true');cover.appendChild(play);}const body=el('div',null,'qnbCardText'),h=el('h2');h.appendChild(link(n.title,noteHref(n.id)));body.append(el('span',n.category||'其他','qnbTag'),h,el('time',n.date||'','qnbDate'),el('p',(n.summary||n.content||'').slice(0,90)),link('閱讀筆記 →',noteHref(n.id),'qnbRead'));card.append(cover,body);grid.appendChild(card);});wrap.appendChild(grid);}wrap.appendChild(el('p','把真的用過、喜歡的日常，慢慢記下來。','qnbFooter'));resetScroll();}
+function proposalCategory(raw,source){
+ const t=String(raw||'').trim();
+ if(/變美|保養|美妝|美容|護膚|彩妝/.test(t))return '變美日記';
+ if(/出遊|旅遊|旅行|親子景點/.test(t))return '出遊分享';
+ if(/斜槓|副業|創業|AI/i.test(t))return '斜槓生活';
+ if(/好物|實測|選物|居家|清潔|廚房|美食|營養|保健|開箱/.test(t))return '好物實測';
+ if(/日常|親子|節日|育兒|生活|家庭/.test(t))return '日常';
+ return source==='note'?'好物實測':'日常';
+}
+let lifeItems=[],lifeLoaded=false,lifeLoading=null,noteIssue='',lifeIssue='';
+function parseProposalRows(data){
+ if(!data||!Array.isArray(data.homepage))throw Error('生活提案暫時無法讀取');
+ return data.homepage.map(row=>{
+   if(!/^__qe_home_life_[0-9]+$/.test(String(row.category||'')))return null;
+   const f=String(row.title||'').split('␟');if(f.length!==8||!f[2].trim())return null;
+   return {source:'life',id:String(row.category),order:f[0].trim()&&Number.isFinite(Number(f[0]))?Number(f[0]):999999,tag:f[1],title:f[2],desc:f[3],image:f[4],url:f[5],category:f[6],product:f[7],group:proposalCategory(f[1],'life')};
+ }).filter(Boolean).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id,undefined,{numeric:true}));
+}
+function loadLife(){
+ if(lifeLoaded)return Promise.resolve();
+ if(lifeLoading)return lifeLoading;
+ lifeLoading=apiGet('homepage').then(data=>{lifeItems=parseProposalRows(data);lifeLoaded=true;}).finally(()=>{lifeLoading=null;});
+ return lifeLoading;
+}
+function allProposals(){
+ const normalized=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+ const seen=new Set(),urls=new Set(),merged=[];
+ lifeItems.forEach(item=>{const url=proposalUrl(item.url),title=normalized(item.title);if(url&&urls.has(url))return; if(title)seen.add(title);if(url)urls.add(url);merged.push(item);});
+ notes.forEach(n=>{
+   const url=noteHref(n.id),title=normalized(n.title);
+   // A new proposal for the same article wins in the public list; legacy direct links remain available.
+   if(urls.has(url)||seen.has(title))return;
+   if(title)seen.add(title);urls.add(url);
+   merged.push({source:'note',id:String(n.id),title:n.title,tag:n.category,group:proposalCategory(n.category,'note'),desc:(n.summary||n.content||'').slice(0,90),image:n.cover||(n.photos||[])[0],url,note:n});
+ });
+ return merged;
+}
+function proposalUrl(raw){
+ try{if(!String(raw||'').trim())return '';const u=new URL(raw,location.origin);return u.protocol==='https:'||(u.origin===location.origin&&u.protocol==='http:')?u.href:'';}catch(_){return '';}
+}
+function openProposalCategory(name){
+ const nodes=Array.from(document.querySelectorAll('#queenaHomeEntry [data-qe-mode="cat"]'));
+ const target=nodes.find(n=>n.getAttribute('data-qe-name')===name);
+ if(target){close();target.click();}else browse();
+}
+function proposalCard(item){
+ const card=el('article',null,'qnbCard qlpCard'),url=proposalUrl(item.url),product=proposalUrl(item.product);
+ const cover=url?link('',url,'qnbCover'):el('div',null,'qnbCover');
+ if(url){cover.setAttribute('aria-label','閱讀：'+item.title);if(item.source==='life'&&new URL(url).origin!==location.origin){cover.target='_blank';cover.rel='noopener noreferrer';}}
+ const fallback=el('span',item.group,'qnbPlaceholder');
+ const src=item.source==='note'?imageUrl(item.image):proposalUrl(item.image);
+ if(src){const img=el('img');img.alt=item.title;img.loading='lazy';img.addEventListener('error',()=>{if(img.isConnected)cover.replaceChildren(fallback);},{once:true});img.src=src;cover.appendChild(img);}else cover.appendChild(fallback);
+ const body=el('div',null,'qnbCardText'),h=el('h2');
+ if(url){const a=link(item.title,url);if(item.source==='life'&&new URL(url).origin!==location.origin){a.target='_blank';a.rel='noopener noreferrer';}h.appendChild(a);}else h.textContent=item.title;
+ body.append(el('span',item.group,'qnbTag'),h);
+ if(item.source==='note'&&item.note.date)body.appendChild(el('time',item.note.date,'qnbDate'));
+ if(item.desc)body.appendChild(el('p',item.desc));
+ if(url){const a=link('閱讀生活提案 →',url,'qnbRead');if(item.source==='life'&&new URL(url).origin!==location.origin){a.target='_blank';a.rel='noopener noreferrer';}body.appendChild(a);}
+ if(product){const a=link('查看相關商品 →',product,'qnbButton');a.target='_blank';a.rel='noopener noreferrer';body.appendChild(a);}
+ else if(item.source==='life'&&item.category)body.appendChild(button('探索相關好物 →',()=>openProposalCategory(item.category),'qnbButton'));
+ if(item.source==='note'){
+   const direct=proposalUrl(item.note.productUrl);if(direct){const a=link('查看相關商品 →',direct,'qnbButton');a.target='_blank';a.rel='noopener noreferrer';body.appendChild(a);}
+ }
+ card.append(cover,body);
+ if(item.source==='life'&&typeof window.queenaAttachLifeExtras==='function')window.queenaAttachLifeExtras(item,card,cover,fallback,body);
+ return card;
+}
+function list(){
+ wrap.replaceChildren();
+ const header=el('header',null,'qnbHeading');header.append(el('h1','👑 美媽生活提案'),el('p','從日常到變美，分享真心喜歡的生活靈感與好物。'));wrap.appendChild(header);
+ const items=allProposals(),filters=el('div',null,'qnbFilters');filters.setAttribute('aria-label','生活提案分類');
+ const base=['全部','日常','變美日記','好物實測'],cats=base.concat([...new Set(items.map(x=>x.group))].filter(c=>!base.includes(c)));
+ if(!cats.includes(category))category='全部';
+ cats.forEach(c=>{const b=button(c,()=>{category=c;list();});b.setAttribute('aria-pressed',String(category===c));filters.appendChild(b);});wrap.appendChild(filters);
+ if(noteIssue||lifeIssue){const warning=el('div','部分文章暫時無法載入，已顯示可讀取的內容。','qnbState');warning.appendChild(button('重新載入',()=>{if(noteIssue)loaded=false;if(lifeIssue)lifeLoaded=false;open('');},'qnbButton'));wrap.appendChild(warning);}
+ const shown=items.filter(n=>category==='全部'||n.group===category);
+ if(!shown.length)wrap.appendChild(el('p','這個分類暫時沒有文章。','qnbState'));
+ else{const grid=el('div',null,'qnbGrid');shown.forEach(item=>grid.appendChild(proposalCard(item)));wrap.appendChild(grid);}
+ resetScroll();
+}
 function media(raw){const url=safeUrl(raw);if(!url)return null;const u=new URL(url),box=el('div',null,'qnbMedia');let src='',label='開啟影片',wide=false;
  if(/^(www\.)?instagram\.com$/.test(u.hostname)){const m=u.pathname.match(/^\/(?:reel|p|tv)\/([A-Za-z0-9_-]+)\/?$/);if(m){src='https://www.instagram.com/'+u.pathname.split('/')[1]+'/'+m[1]+'/embed/';label='到 IG 看完整影片';}}
  else if(/^(www\.|m\.)?youtube\.com$/.test(u.hostname)||u.hostname==='youtu.be'){const id=u.hostname==='youtu.be'?u.pathname.slice(1):(u.searchParams.get('v')||(u.pathname.match(/^\/(?:shorts|embed)\/([\w-]+)/)||[])[1]);if(id&&/^[\w-]{11}$/.test(id)){src='https://www.youtube-nocookie.com/embed/'+id;wide=!u.pathname.startsWith('/shorts/');label='到 YouTube 觀看';}}
@@ -9950,7 +10039,7 @@ function media(raw){const url=safeUrl(raw);if(!url)return null;const u=new URL(u
  else if(/\.(mp4|webm|m4v)$/i.test(u.pathname)){const v=el('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.src=url;v.appendChild(link('開啟影片',url));box.appendChild(v);}
  if(src){const f=el('iframe');f.src=src;f.title='使用分享影片';f.loading='lazy';f.allow='fullscreen; picture-in-picture; encrypted-media';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';box.appendChild(f);}if(wide)box.classList.add('qnbWide');const a=link(label+' ↗',url,'qnbRead');a.target='_blank';a.rel='noopener noreferrer';box.appendChild(a);if(src){box.appendChild(el('p','若影片未顯示，可點上方連結觀看。','qnbDate'));}return box;
 }
-function article(id){const n=notes.find(function(n){return n.id===id;});wrap.replaceChildren();if(!n){showState('這篇筆記尚未公開或已下架。');wrap.appendChild(button('← 返回全部筆記',function(){go('');},'qnbButton'));return;}const a=el('article',null,'qnbArticle');a.appendChild(button('← 返回筆記列表',function(){go('');},'qnbButton qnbBack'));a.appendChild(el('h1',n.title));const meta=el('div',null,'qnbMeta');meta.append(el('span',n.category||'其他','qnbTag'),el('span','Queena｜'+(n.date||''),'qnbDate'));a.appendChild(meta);const m=media(n.video);if(m)a.appendChild(m);else{const img=photo(n.cover,n.title,'qnbArticleCover');if(img)a.appendChild(img);}if(n.content)a.appendChild(el('div',n.content,'qnbText'));const photos=el('div',null,'qnbPhotos');(n.photos||[]).slice(0,12).forEach(function(raw,index){const src=imageUrl(raw);if(!src)return;const p=photo(raw,n.title+'・實拍 '+(index+1));if(p){const x=link('',src);x.target='_blank';x.rel='noopener noreferrer';x.appendChild(p);photos.appendChild(x);}});if(photos.children.length)a.appendChild(photos);const actions=el('div',null,'qnbActions'),product=safeUrl(n.productUrl);if(product){actions.appendChild(link('查看這款商品 →',product,'qnbButton qnbPrimary'));}actions.appendChild(button('複製這篇筆記連結',async function(){try{await navigator.clipboard.writeText(noteHref(n.id));this.textContent='已複製連結 ✓';}catch(e){window.prompt('複製這篇筆記連結',noteHref(n.id));}},'qnbButton'));a.appendChild(actions);wrap.appendChild(a);resetScroll();}
+function article(id){const n=notes.find(function(n){return String(n.id)===String(id);});wrap.replaceChildren();if(!n){showState('這篇生活提案尚未公開或已下架。');wrap.appendChild(button('← 返回全部生活提案',function(){go('');},'qnbButton'));return;}const a=el('article',null,'qnbArticle');a.appendChild(button('← 返回生活提案',function(){go('');},'qnbButton qnbBack'));a.appendChild(el('h1',n.title));const meta=el('div',null,'qnbMeta');meta.append(el('span',proposalCategory(n.category,'note'),'qnbTag'),el('span','Queena｜'+(n.date||''),'qnbDate'));a.appendChild(meta);const m=media(n.video);if(m)a.appendChild(m);else{const img=photo(n.cover,n.title,'qnbArticleCover');if(img)a.appendChild(img);}if(n.content)a.appendChild(el('div',n.content,'qnbText'));const photos=el('div',null,'qnbPhotos');(n.photos||[]).slice(0,12).forEach(function(raw,index){const src=imageUrl(raw);if(!src)return;const p=photo(raw,n.title+'・實拍 '+(index+1));if(p){const x=link('',src);x.target='_blank';x.rel='noopener noreferrer';x.appendChild(p);photos.appendChild(x);}});if(photos.children.length)a.appendChild(photos);const actions=el('div',null,'qnbActions'),product=safeUrl(n.productUrl);if(product){actions.appendChild(link('查看這款商品 →',product,'qnbButton qnbPrimary'));}actions.appendChild(button('複製這篇生活提案連結',async function(){try{await navigator.clipboard.writeText(noteHref(n.id));this.textContent='已複製連結 ✓';}catch(e){window.prompt('複製這篇生活提案連結',noteHref(n.id));}},'qnbButton'));a.appendChild(actions);wrap.appendChild(a);resetScroll();}
 // Internal article links keep list state and avoid reloading the shop.
 app.addEventListener('click',function(e){const a=e.target.closest('a');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button>0)return;const u=new URL(a.href);if(u.origin===location.origin&&u.hash.startsWith('#notebook/')){e.preventDefault();try{go(decodeURIComponent(u.hash.slice(10)));}catch(err){go('');}}});
 function mount(){const home=document.getElementById('queenaHomeEntry');if(home){const slot=home.querySelector('#mhNotebookSlot');if(slot)slot.appendChild(makeNav(false));else home.prepend(makeNav(false));}const desktop=document.querySelector('.shopTop');if(desktop)desktop.appendChild(makeNav(false));const mobile=document.querySelector('#mobileSite .mHeader');if(mobile)mobile.appendChild(makeNav(false));if(location.hash.match(/^#notebook(?:\/.*)?$/))open(currentId());}
@@ -10217,6 +10306,29 @@ window.qcRefreshCalendar();
 #queenaHomeEntry .qe-life-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
 #queenaHomeEntry .qe-life-actions .mh-btn{font-size:.82rem;min-height:36px;padding:6px 12px;margin-top:0;text-align:center;white-space:normal}
 @media(min-width:900px){#queenaHomeEntry .qe-life-visual{aspect-ratio:16/10}#queenaHomeEntry .qe-life-visual img{aspect-ratio:auto}}
+/* Life proposal only: reserve one common frame and fit the entire photo. */
+#queenaHomeEntry #qeLifeCards .qe-life-card{display:flex;flex-direction:column;align-items:stretch;min-width:0}
+#queenaHomeEntry #qeLifeCards .qe-life-card > .qe-life-visual{position:relative;display:block;width:100%;aspect-ratio:16/10;min-height:0;flex:0 0 auto;overflow:hidden;background:#f5eae4}
+#queenaHomeEntry #qeLifeCards .qe-life-card > .qe-life-visual > img{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;max-width:none;object-fit:contain;object-position:center;aspect-ratio:auto}
+#queenaHomeEntry #qeLifeCards .qe-life-visual > .qe-life-placeholder{position:absolute;inset:0;min-height:0;width:100%;height:100%;box-sizing:border-box}
+#queenaHomeEntry #qeLifeCards .qe-life-card > .mh-bd{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;flex:1 1 auto;min-width:0}
+#queenaHomeEntry #qeLifeCards .qe-life-card > .mh-bd > .qe-life-actions{align-self:stretch}
+#queenaHomeEntry #qeLifeCards .qe-life-related{align-self:stretch}
+/* Unified life-proposal listing (legacy note detail retains its original styling). */
+#qnbApp .qlpCard{display:flex;flex-direction:column;min-width:0}
+#qnbApp .qlpCard .qnbCover{aspect-ratio:16/10;position:relative;background:#f5eae4}
+#qnbApp .qlpCard .qnbCover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
+#qnbApp .qlpCard .qnbCardText{flex:1}
+#qnbApp .qlpCard .qnbButton{margin:8px 8px 0 0}
+#qnbApp .qe-life-related[hidden]{display:none!important}
+#qnbApp .qe-life-related{margin-top:10px;min-width:0}
+#qnbApp .qe-life-related summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid #ead5d1;border-radius:24px;background:white;padding:10px 20px;color:#80574e;min-height:44px;box-sizing:border-box}
+#qnbApp .qe-life-goods{display:grid;gap:8px;margin-top:8px}
+#qnbApp .qe-life-good{display:flex;gap:9px;align-items:center;color:inherit;text-decoration:none;border:1px solid #efdfdc;border-radius:10px;padding:8px;background:white;min-width:0}
+#qnbApp .qe-life-good img{width:58px;height:58px;object-fit:cover;border-radius:6px;flex:none}
+#qnbApp .qe-life-good div{min-width:0;overflow-wrap:anywhere;font-size:.85rem}
+#qnbApp .qe-life-good strong,#qnbApp .qe-life-good span{display:block}
+#qnbApp .qe-life-good span{color:#a14e68;font-size:.79rem;margin-top:4px}
 </style>
 <script id="qe-home-settings">
 (function(){
@@ -10301,7 +10413,6 @@ window.qcRefreshCalendar();
     }
   }
 
-  var lifeExpanded=false;
   function safeLink(value){try{if(!String(value||'').trim())return '';var u=new URL(value,location.origin);return u.protocol==='https:'||(u.origin===location.origin&&u.protocol==='http:')?u.href:'';}catch(e){return '';}}
   function lifeEntries(){
     return Object.keys(cfg).filter(function(k){return /^life_[0-9]+$/.test(k);}).map(function(k){
@@ -10347,14 +10458,15 @@ window.qcRefreshCalendar();
       panel.dataset.qlIds=JSON.stringify(ids);lifePaintGoods(panel,ids);
     }catch(_){/* Existing sheet cover and links remain usable on service failure. */}
   }
+  window.queenaAttachLifeExtras=lifeLoadExtras;
   window.queenaRefreshLifeCards=function(){if(has('life_ready'))renderLifeCards();};
   window.addEventListener('qeLifeCatalogReady',function(){
-    root.querySelectorAll('.qe-life-related[data-ql-ids]').forEach(function(panel){try{lifePaintGoods(panel,JSON.parse(panel.dataset.qlIds));}catch(_){}});
+    document.querySelectorAll('#queenaHomeEntry .qe-life-related[data-ql-ids],#qnbApp .qe-life-related[data-ql-ids]').forEach(function(panel){try{lifePaintGoods(panel,JSON.parse(panel.dataset.qlIds));}catch(_){}});
   });
 
   function renderLifeCards(){
     var grid=select('#qeLifeCards'),more=select('#qeLifeMore');if(!grid||!more)return;
-    var list=lifeEntries(),shown=lifeExpanded?list:list.slice(0,3);
+    var list=lifeEntries(),shown=list.slice(0,3);
     grid.replaceChildren();
     shown.forEach(function(item){
       var card=createLifeNode('article','mh-pick qe-life-card');
@@ -10379,10 +10491,10 @@ window.qcRefreshCalendar();
       if(links.children.length)body.appendChild(links);
       card.appendChild(body);grid.appendChild(card);lifeLoadExtras(item,card,visual,fallback,body);
     });
-    more.hidden=list.length<=3;more.textContent=lifeExpanded?'收合生活提案 ↑':'查看所有生活提案 →';more.setAttribute('aria-expanded',String(lifeExpanded));
+    more.hidden=false;more.textContent='查看所有生活提案 →';
   }
   var lifeMore=select('#qeLifeMore');
-  if(lifeMore)lifeMore.addEventListener('click',function(){lifeExpanded=!lifeExpanded;renderLifeCards();});
+  if(lifeMore)lifeMore.addEventListener('click',function(){if(typeof window.queenaOpenLifeList==='function')window.queenaOpenLifeList();});
   function init(){
     if(typeof apiGet!=='function')return;
     apiGet('homepage').then(function(data){
